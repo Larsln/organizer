@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter create:*)",
+      "Bash(flutter pub:*)",
+      "Bash(flutter analyze:*)",
+      "Bash(flutter test:*)",
+      "Bash(docker compose:*)",
+      "Bash(d:/Git/organizer/supabase/volumes/db/init/00_roles.sh:*)",
+      "Bash(docker run:*)",
+      "Bash(docker volume:*)",
+      "Bash(tasklist /FI \"PID eq 30748\")",
+      "Bash(wmic process:*)",
+      "Bash(powershell -Command \"Get-Process -Id 30748 | Select-Object Name,Id,Path\")",
+      "Bash(docker ps:*)",
+      "Bash(docker exec:*)",
+      "Bash(curl -s -X POST http://localhost:8100/rest/v1/households -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Content-Type: application/json\" -H \"Prefer: return=representation\" -d '{\"\"name\"\":\"\"Test\"\",\"\"created_by\"\":\"\"00000000-0000-0000-0000-000000000001\"\"}')",
+      "Bash(curl -s http://localhost:8100/rest/v1/households -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\")",
+      "Bash(docker exec -e PGPASSWORD=your-super-secret-and-long-postgres-password supabase-db psql -U supabase_admin -d postgres -c \":*)",
+      "Bash(docker exec supabase-db psql -U postgres -d postgres -c \":*)"
+    ]
+  }
+}

@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/item.dart';
+import '../../providers/household_provider.dart';
+import '../../services/item_service.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/entity_card.dart';
+
+class ItemListScreen extends StatefulWidget {
+  const ItemListScreen({super.key});
+
+  @override
+  State<ItemListScreen> createState() => _ItemListScreenState();
+}
+
+class _ItemListScreenState extends State<ItemListScreen> {
+  final _itemService = ItemService();
+  List<Item> _allItems = [];
+  List<Item> _filteredItems = [];
+  bool _isLoading = true;
+  String? _error;
+
+  final _searchController = TextEditingController();
+  String? _selectedCategory;
+  List<String> _categories = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadItems();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadItems() async {
+    final household =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    if (household == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final items = await _itemService.getItems(household.id);
+      final categories = <String>{};
+      for (final item in items) {
+        if (item.category != null && item.category!.isNotEmpty) {
+          categories.add(item.category!);
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _allItems = items;
+          _categories = categories.toList()..sort();
+          _isLoading = false;
+        });
+        _applyFilters();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to load items.';
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _applyFilters() {
+    var items = _allItems;
+
+    final raw = _searchController.text.trim();
+    final query = raw.toLowerCase();
+
+    if (query.isNotEmpty) {
+      // If the query is "#N" or purely numeric, also match by item number
+      final numStr = raw.startsWith('#') ? raw.substring(1) : raw;
+      final asNumber = int.tryParse(numStr);
+
+      items = items.where((item) {
+        if (asNumber != null && item.itemNumber == asNumber) return true;
+        return item.title.toLowerCase().contains(query) ||
+            (item.description?.toLowerCase().contains(query) ?? false) ||
+            item.tags.any((tag) => tag.toLowerCase().contains(query));
+      }).toList();
+    }
+
+    // Filter by category
+    if (_selectedCategory != null) {
+      items = items.where((item) => item.category == _selectedCategory).toList();
+    }
+
+    setState(() => _filteredItems = items);
+  }
+
+  void _showGotoDialog() {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Go to item #'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            hintText: 'Item number',
+            prefixText: '#',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (_) => _navigateToNumber(ctx, controller.text),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => _navigateToNumber(ctx, controller.text),
+            child: const Text('Go'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _navigateToNumber(BuildContext dialogContext, String text) {
+    final number = int.tryParse(text.trim());
+    if (number == null) return;
+    final match = _allItems.where((i) => i.itemNumber == number).firstOrNull;
+    Navigator.of(dialogContext).pop();
+    if (match != null) {
+      context.push('/items/${match.id}');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Item #$number not found.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Items'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.tag),
+            tooltip: 'Go to item #',
+            onPressed: _showGotoDialog,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Search and filter bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (_) => _applyFilters(),
+              decoration: InputDecoration(
+                hintText: 'Search items...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          _applyFilters();
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerHighest
+                    .withValues(alpha: 0.5),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+          ),
+
+          // Category filter chips
+          if (_categories.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                height: 40,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: const Text('All'),
+                        selected: _selectedCategory == null,
+                        onSelected: (_) {
+                          setState(() => _selectedCategory = null);
+                          _applyFilters();
+                        },
+                      ),
+                    ),
+                    ..._categories.map((category) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          label: Text(category),
+                          selected: _selectedCategory == category,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedCategory =
+                                  _selectedCategory == category ? null : category;
+                            });
+                            _applyFilters();
+                          },
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 8),
+
+          // Item list
+          Expanded(child: _buildBody()),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          await context.push('/items/create');
+          _loadItems();
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _loadItems, child: const Text('Retry')),
+          ],
+        ),
+      );
+    }
+
+    if (_allItems.isEmpty) {
+      return EmptyState(
+        icon: Icons.inventory_2,
+        title: 'No items yet',
+        subtitle: 'Add your first item to start tracking.',
+        actionLabel: 'Add Item',
+        onAction: () async {
+          await context.push('/items/create');
+          _loadItems();
+        },
+      );
+    }
+
+    if (_filteredItems.isEmpty) {
+      return const EmptyState(
+        icon: Icons.search_off,
+        title: 'No matches',
+        subtitle: 'Try a different search or filter.',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadItems,
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _filteredItems.length,
+        itemBuilder: (context, index) {
+          final item = _filteredItems[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ItemCard(
+              item: item,
+              onTap: () async {
+                await context.push('/items/${item.id}');
+                _loadItems();
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
