@@ -1364,6 +1364,30 @@ abstract class AppLocalizations {
   /// **'Item'**
   String get itemFallbackTitle;
 
+  /// No description provided for @moveItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get moveItem;
+
+  /// No description provided for @moveItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Item'**
+  String get moveItemTitle;
+
+  /// No description provided for @moveItemSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Item moved.'**
+  String get moveItemSuccess;
+
+  /// No description provided for @moveItemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to move item.'**
+  String get moveItemFailed;
+
   /// No description provided for @removeItem.
   ///
   /// In en, this message translates to:

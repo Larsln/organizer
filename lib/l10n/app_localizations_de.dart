@@ -691,6 +691,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get itemFallbackTitle => 'Gegenstand';
 
   @override
+  String get moveItem => 'Verschieben';
+
+  @override
+  String get moveItemTitle => 'Gegenstand verschieben';
+
+  @override
+  String get moveItemSuccess => 'Gegenstand verschoben.';
+
+  @override
+  String get moveItemFailed => 'Gegenstand konnte nicht verschoben werden.';
+
+  @override
   String get removeItem => 'Gegenstand entfernen';
 
   @override

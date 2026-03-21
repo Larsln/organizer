@@ -14,6 +14,7 @@ import '../../widgets/qr_print_page.dart';
 import '../removal/removal_dialog.dart';
 import '../removal/return_dialog.dart';
 import 'correct_quantity_dialog.dart';
+import 'move_item_dialog.dart';
 import 'package:organizer/l10n/app_localizations.dart';
 
 class ItemDetailScreen extends StatefulWidget {
@@ -173,6 +174,17 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     );
   }
 
+  void _showMoveDialog() {
+    if (_item == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => MoveItemDialog(
+        item: _item!,
+        onMoved: _loadItem,
+      ),
+    );
+  }
+
   void _showCorrectQuantityDialog() {
     if (_item == null) return;
     showDialog(
@@ -256,7 +268,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         title: Text(item?.title ?? l.itemFallbackTitle),
         backgroundColor: item != null ? accentColor.withAlpha(30) : null,
         actions: [
-          if (item != null)
+          if (item != null) ...[
+            IconButton(
+              icon: const Icon(Icons.drive_file_move_outline),
+              tooltip: l.moveItem,
+              onPressed: _showMoveDialog,
+            ),
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'edit') {
@@ -304,6 +321,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 ),
               ],
             ),
+          ],
         ],
       ),
       bottomNavigationBar: item == null

@@ -678,6 +678,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemFallbackTitle => 'Item';
 
   @override
+  String get moveItem => 'Move';
+
+  @override
+  String get moveItemTitle => 'Move Item';
+
+  @override
+  String get moveItemSuccess => 'Item moved.';
+
+  @override
+  String get moveItemFailed => 'Failed to move item.';
+
+  @override
   String get removeItem => 'Remove Item';
 
   @override

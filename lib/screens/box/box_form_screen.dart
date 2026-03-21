@@ -46,6 +46,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
   List<String> _selectedCategories = [];
   String? _selectedCabinetId;
   String? _selectedParentBoxId;
+  bool _locationIsCabinet = true;
   List<Cabinet> _cabinets = [];
   List<ItemBox> _availableBoxes = [];
   bool _isLoading = false;
@@ -56,6 +57,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     super.initState();
     _selectedCabinetId = widget.cabinetId;
     _selectedParentBoxId = widget.parentBoxId;
+    if (widget.parentBoxId != null) _locationIsCabinet = false;
     _loadFormData();
   }
 
@@ -89,6 +91,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
         _descriptionController.text = box.description ?? '';
         _selectedCabinetId = box.cabinetId;
         _selectedParentBoxId = box.parentBoxId;
+        if (box.parentBoxId != null) _locationIsCabinet = false;
       }
 
       if (mounted) {
@@ -129,6 +132,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     setState(() {
       _selectedCabinetId = cabinet.id;
       _selectedParentBoxId = null;
+      _locationIsCabinet = true;
     });
   }
 
@@ -143,6 +147,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     setState(() {
       _selectedParentBoxId = box.id;
       _selectedCabinetId = null;
+      _locationIsCabinet = false;
     });
   }
 
@@ -323,106 +328,135 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Cabinet autocomplete ──────────────────────────
-                    RawAutocomplete<Cabinet>(
-                      textEditingController: _cabinetController,
-                      focusNode: _cabinetFocusNode,
-                      displayStringForOption: _cabinetDisplay,
-                      optionsBuilder: (textEditingValue) {
-                        final q = textEditingValue.text.toUpperCase();
-                        if (q.isEmpty) return _cabinets;
-                        return _cabinets.where((c) =>
-                            c.containerNumber.toUpperCase().contains(q) ||
-                            c.title.toUpperCase().contains(q));
-                      },
-                      onSelected: _selectCabinet,
-                      fieldViewBuilder:
-                          (ctx, controller, focusNode, onSubmitted) {
-                        return TextFormField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          decoration: InputDecoration(
-                            labelText: l.cabinetOptionalLabel,
-                            border: const OutlineInputBorder(),
-                            prefixIcon: const Icon(Icons.kitchen),
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_selectedCabinetId != null)
-                                  IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: _clearCabinet,
-                                  ),
-                                IconButton(
-                                  icon: const Icon(Icons.qr_code_scanner),
-                                  onPressed: _scanForCabinet,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                      optionsViewBuilder: (ctx, onSelected, options) {
-                        return _OptionsDropdown<Cabinet>(
-                          options: options,
-                          onSelected: onSelected,
-                          numberOf: (c) => containerAlphaCode(c.containerNumber),
-                          titleOf: (c) => c.title,
-                          theme: theme,
-                        );
+                    // ── Location toggle ─────────────────────────────
+                    SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(
+                          value: true,
+                          label: Text(l.cabinetsTitle),
+                          icon: const Icon(Icons.kitchen),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          label: Text(l.boxesTitle),
+                          icon: const Icon(Icons.inventory_2),
+                        ),
+                      ],
+                      selected: {_locationIsCabinet},
+                      onSelectionChanged: (s) {
+                        setState(() {
+                          _locationIsCabinet = s.first;
+                          if (_locationIsCabinet) {
+                            _selectedParentBoxId = null;
+                            _parentBoxController.clear();
+                          } else {
+                            _selectedCabinetId = null;
+                            _cabinetController.clear();
+                          }
+                        });
                       },
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Parent box autocomplete ───────────────────────
-                    RawAutocomplete<ItemBox>(
-                      textEditingController: _parentBoxController,
-                      focusNode: _parentBoxFocusNode,
-                      displayStringForOption: _boxDisplay,
-                      optionsBuilder: (textEditingValue) {
-                        final q = textEditingValue.text.toUpperCase();
-                        if (q.isEmpty) return _availableBoxes;
-                        return _availableBoxes.where((b) =>
-                            b.containerNumber.toUpperCase().contains(q) ||
-                            b.title.toUpperCase().contains(q));
-                      },
-                      onSelected: _selectParentBox,
-                      fieldViewBuilder:
-                          (ctx, controller, focusNode, onSubmitted) {
-                        return TextFormField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          decoration: InputDecoration(
-                            labelText: l.parentBoxOptionalLabel,
-                            border: const OutlineInputBorder(),
-                            prefixIcon: const Icon(Icons.inventory_2),
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_selectedParentBoxId != null)
+                    // ── Location picker ─────────────────────────────
+                    if (_locationIsCabinet)
+                      RawAutocomplete<Cabinet>(
+                        textEditingController: _cabinetController,
+                        focusNode: _cabinetFocusNode,
+                        displayStringForOption: _cabinetDisplay,
+                        optionsBuilder: (textEditingValue) {
+                          final q = textEditingValue.text.toUpperCase();
+                          if (q.isEmpty) return _cabinets;
+                          return _cabinets.where((c) =>
+                              c.containerNumber.toUpperCase().contains(q) ||
+                              c.title.toUpperCase().contains(q));
+                        },
+                        onSelected: _selectCabinet,
+                        fieldViewBuilder:
+                            (ctx, controller, focusNode, onSubmitted) {
+                          return TextFormField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            decoration: InputDecoration(
+                              labelText: l.cabinetOptionalLabel,
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.kitchen),
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_selectedCabinetId != null)
+                                    IconButton(
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: _clearCabinet,
+                                    ),
                                   IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: _clearParentBox,
+                                    icon: const Icon(Icons.qr_code_scanner),
+                                    onPressed: _scanForCabinet,
                                   ),
-                                IconButton(
-                                  icon: const Icon(Icons.qr_code_scanner),
-                                  onPressed: _scanForParentBox,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                      optionsViewBuilder: (ctx, onSelected, options) {
-                        return _OptionsDropdown<ItemBox>(
-                          options: options,
-                          onSelected: onSelected,
-                          numberOf: (b) => containerAlphaCode(b.containerNumber),
-                          titleOf: (b) => b.title,
-                          theme: theme,
-                        );
-                      },
-                    ),
+                          );
+                        },
+                        optionsViewBuilder: (ctx, onSelected, options) {
+                          return _OptionsDropdown<Cabinet>(
+                            options: options,
+                            onSelected: onSelected,
+                            numberOf: (c) => containerAlphaCode(c.containerNumber),
+                            titleOf: (c) => c.title,
+                            theme: theme,
+                          );
+                        },
+                      )
+                    else
+                      RawAutocomplete<ItemBox>(
+                        textEditingController: _parentBoxController,
+                        focusNode: _parentBoxFocusNode,
+                        displayStringForOption: _boxDisplay,
+                        optionsBuilder: (textEditingValue) {
+                          final q = textEditingValue.text.toUpperCase();
+                          if (q.isEmpty) return _availableBoxes;
+                          return _availableBoxes.where((b) =>
+                              b.containerNumber.toUpperCase().contains(q) ||
+                              b.title.toUpperCase().contains(q));
+                        },
+                        onSelected: _selectParentBox,
+                        fieldViewBuilder:
+                            (ctx, controller, focusNode, onSubmitted) {
+                          return TextFormField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            decoration: InputDecoration(
+                              labelText: l.parentBoxOptionalLabel,
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.inventory_2),
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_selectedParentBoxId != null)
+                                    IconButton(
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: _clearParentBox,
+                                    ),
+                                  IconButton(
+                                    icon: const Icon(Icons.qr_code_scanner),
+                                    onPressed: _scanForParentBox,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                        optionsViewBuilder: (ctx, onSelected, options) {
+                          return _OptionsDropdown<ItemBox>(
+                            options: options,
+                            onSelected: onSelected,
+                            numberOf: (b) => containerAlphaCode(b.containerNumber),
+                            titleOf: (b) => b.title,
+                            theme: theme,
+                          );
+                        },
+                      ),
                     const SizedBox(height: 24),
 
                     FilledButton(
