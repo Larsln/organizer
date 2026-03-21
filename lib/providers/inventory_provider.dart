@@ -196,7 +196,7 @@ class InventoryProvider extends ChangeNotifier {
     required String title,
     String? cabinetId,
     String? parentBoxId,
-    String? category,
+    List<String>? categories,
     String? description,
     String? color,
   }) async {
@@ -208,7 +208,7 @@ class InventoryProvider extends ChangeNotifier {
         title,
         cabinetId: cabinetId,
         parentBoxId: parentBoxId,
-        category: category,
+        categories: categories,
         description: description,
         color: color,
       );
@@ -228,7 +228,7 @@ class InventoryProvider extends ChangeNotifier {
     String? title,
     String? cabinetId,
     String? parentBoxId,
-    String? category,
+    List<String>? categories,
     String? description,
     String? color,
   }) async {
@@ -239,7 +239,7 @@ class InventoryProvider extends ChangeNotifier {
         title: title,
         cabinetId: cabinetId,
         parentBoxId: parentBoxId,
-        category: category,
+        categories: categories,
         description: description,
         color: color,
       );
@@ -550,9 +550,11 @@ class InventoryProvider extends ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
+      final original = _activeRemovals.firstWhere((r) => r.id == removalId);
       final removal = await _removalService.returnItem(
         removalId,
         quantityReturned,
+        original.quantityRemoved,
       );
       if (removal.isFullyReturned) {
         _activeRemovals.removeWhere((r) => r.id == removalId);

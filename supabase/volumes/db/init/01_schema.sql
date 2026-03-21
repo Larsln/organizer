@@ -218,6 +218,7 @@ create table public.items (
     warranty_until    date,
     notes             text,
     matrix_code_data  text,
+    external_barcode  text,
     created_by        uuid not null references auth.users(id) on delete set null,
     created_at        timestamptz not null default now(),
     updated_at        timestamptz not null default now(),
@@ -232,6 +233,7 @@ create index idx_items_box on public.items(box_id) where box_id is not null;
 create index idx_items_cabinet on public.items(cabinet_id) where cabinet_id is not null;
 create index idx_items_category on public.items(household_id, category) where category is not null;
 create index idx_items_tags on public.items using gin(tags);
+create index idx_items_external_barcode on public.items(household_id, external_barcode) where external_barcode is not null;
 
 create or replace function public.items_assign_number()
 returns trigger language plpgsql security definer as $$
@@ -292,7 +294,44 @@ create index idx_item_removals_active on public.item_removals(household_id)
     where removal_type = 'temporary' and returned_at is null;
 
 -- ============================================================================
--- 10. ACTIVE REMOVALS VIEW
+-- 10. BOX REMOVALS
+-- ============================================================================
+
+create table public.box_removals (
+    id                  uuid primary key default gen_random_uuid(),
+    box_id              uuid not null references public.boxes(id) on delete cascade,
+    household_id        uuid not null references public.households(id) on delete cascade,
+    from_cabinet_id     uuid references public.cabinets(id) on delete set null,
+    from_parent_box_id  uuid references public.boxes(id) on delete set null,
+    reason              text,
+    removed_by          uuid not null references auth.users(id) on delete set null,
+    removed_at          timestamptz not null default now(),
+    returned_at         timestamptz,
+    returned_by         uuid references auth.users(id) on delete set null
+);
+
+create index idx_box_removals_box on public.box_removals(box_id);
+create index idx_box_removals_household on public.box_removals(household_id);
+create index idx_box_removals_active on public.box_removals(household_id)
+    where returned_at is null;
+
+-- ============================================================================
+-- 10b. ACTIVE REMOVALS VIEWS
+-- ============================================================================
+
+create or replace view public.active_box_removals as
+select
+    r.id, r.box_id, r.household_id,
+    r.from_cabinet_id, r.from_parent_box_id,
+    r.reason, r.removed_by, r.removed_at,
+    r.returned_at, r.returned_by,
+    b.title as box_title, b.container_number as box_number
+from public.box_removals r
+join public.boxes b on b.id = r.box_id
+where r.returned_at is null;
+
+-- ============================================================================
+-- 10c. ACTIVE ITEM REMOVALS VIEW
 -- ============================================================================
 
 create or replace view public.active_removals as
@@ -407,6 +446,12 @@ create policy "select_removals" on public.item_removals for select using (public
 create policy "insert_removals" on public.item_removals for insert with check (public.is_household_member(household_id));
 create policy "update_removals" on public.item_removals for update using (public.is_household_member(household_id));
 
+-- Box Removals
+alter table public.box_removals enable row level security;
+create policy "select_box_removals" on public.box_removals for select using (public.is_household_member(household_id));
+create policy "insert_box_removals" on public.box_removals for insert with check (public.is_household_member(household_id));
+create policy "update_box_removals" on public.box_removals for update using (public.is_household_member(household_id));
+
 -- ============================================================================
 -- 13. CATEGORIES & TAGS
 -- ============================================================================
@@ -442,9 +487,25 @@ create policy "household members can manage tags"
     with check (is_household_member(household_id));
 
 -- ============================================================================
--- 15. STORAGE BUCKET (created at runtime via Supabase Storage API)
--- The item-photos bucket will be auto-created by the app on first photo upload.
+-- 15. STORAGE BUCKET
 -- ============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('item-photos', 'item-photos', true, 10485760)
+on conflict (id) do nothing;
+
+-- Allow authenticated users to upload, view, and delete item photos.
+create policy "authenticated upload item photos"
+    on storage.objects for insert to authenticated
+    with check (bucket_id = 'item-photos');
+
+create policy "authenticated view item photos"
+    on storage.objects for select to authenticated
+    using (bucket_id = 'item-photos');
+
+create policy "authenticated delete item photos"
+    on storage.objects for delete to authenticated
+    using (bucket_id = 'item-photos');
 
 -- ============================================================================
 -- 16. GRANTS

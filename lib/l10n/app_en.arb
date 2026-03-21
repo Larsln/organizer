@@ -1,0 +1,460 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "Organizer",
+
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "save": "Save",
+  "retry": "Retry",
+  "close": "Close",
+  "add": "Add",
+  "remove": "Remove",
+  "create": "Create",
+  "invite": "Invite",
+  "accept": "Accept",
+  "decline": "Decline",
+  "print": "Print",
+  "go": "Go",
+  "signIn": "Sign In",
+  "signOut": "Sign Out",
+  "signUp": "Sign Up",
+  "saveChanges": "Save Changes",
+  "settings": "Settings",
+  "language": "Language",
+  "languageSystem": "System",
+  "languageGerman": "Deutsch",
+  "languageEnglish": "English",
+
+  "nameLabel": "Name",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm Password",
+  "descriptionLabel": "Description",
+  "descriptionHint": "Optional description",
+  "colorLabel": "Color",
+  "titleLabel": "Title *",
+  "categoryLabel": "Category",
+  "quantityLabel": "Quantity",
+  "notesLabel": "Notes",
+  "notesHint": "Additional notes...",
+  "locationLabel": "Location",
+  "tagsLabel": "Tags",
+
+  "loginSubtitle": "Sign in to your account",
+  "forgotPassword": "Forgot password?",
+  "noAccount": "Don't have an account?",
+  "validationEnterEmail": "Please enter your email.",
+  "validationValidEmail": "Please enter a valid email.",
+  "validationEnterPassword": "Please enter your password.",
+  "loginFailed": "Login failed.",
+  "forgotPasswordEmailHint": "Please enter your email address first.",
+  "passwordResetSent": "Password reset email sent. Check your inbox.",
+  "failedToSendResetEmail": "Failed to send reset email.",
+
+  "createAccount": "Create Account",
+  "signUpSubtitle": "Sign up to get started",
+  "alreadyHaveAccount": "Already have an account?",
+  "accountCreated": "Account created successfully!",
+  "registrationFailed": "Registration failed.",
+  "validationEnterNewPassword": "Please enter a password.",
+  "validationPasswordLength": "Password must be at least 6 characters.",
+  "validationConfirmPassword": "Please confirm your password.",
+  "validationPasswordsMatch": "Passwords do not match.",
+
+  "myHouseholdsTitle": "My Households",
+  "invitationsTooltip": "Invitations",
+  "pendingInvitationsCount": "{count} pending invitations",
+  "@pendingInvitationsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noHouseholdsYet": "No households yet",
+  "createOneToGetStarted": "Create one to get started",
+  "tapToOpen": "Tap to open",
+  "newHouseholdButton": "New Household",
+
+  "createHouseholdTitle": "Create Household",
+  "newHouseholdHeading": "New Household",
+  "householdNameLabel": "Household Name",
+  "householdNameHint": "e.g. My Home",
+  "householdCreated": "Household created!",
+  "failedToCreateHousehold": "Failed to create household.",
+  "validationEnterName": "Please enter a name.",
+
+  "householdSettingsTitle": "Household Settings",
+  "noHouseholdSelected": "No household selected.",
+  "membersSection": "Members",
+  "inviteMemberSection": "Invite Member",
+  "emailAddressLabel": "Email address",
+  "pendingInvitationsSection": "Pending Invitations",
+  "rolePrefix": "Role: {role}",
+  "@rolePrefix": {
+    "placeholders": {
+      "role": { "type": "String" }
+    }
+  },
+  "deleteHouseholdButton": "Delete Household",
+  "removeMemberTitle": "Remove Member",
+  "removeMemberConfirm": "Are you sure you want to remove this member ({userId})?",
+  "@removeMemberConfirm": {
+    "placeholders": {
+      "userId": { "type": "String" }
+    }
+  },
+  "memberRemoved": "Member removed.",
+  "failedToRemoveMember": "Failed to remove member.",
+  "deleteHouseholdTitle": "Delete Household",
+  "deleteHouseholdConfirm": "Are you sure you want to delete this household? This action cannot be undone and all data will be lost.",
+  "householdNameUpdated": "Household name updated.",
+  "failedToUpdateName": "Failed to update name.",
+  "failedToDeleteHousehold": "Failed to delete household.",
+  "validationValidEmailAddress": "Please enter a valid email address.",
+  "invitationSent": "Invitation sent!",
+  "failedToSendInvitation": "Failed to send invitation.",
+
+  "invitationsTitle": "Invitations",
+  "noPendingInvitations": "No pending invitations",
+  "householdLabel": "Household: {id}",
+  "@householdLabel": {
+    "placeholders": {
+      "id": { "type": "String" }
+    }
+  },
+  "invitedBy": "Invited by: {user}",
+  "@invitedBy": {
+    "placeholders": {
+      "user": { "type": "String" }
+    }
+  },
+  "invitationAccepted": "Invitation accepted!",
+  "failedToAcceptInvitation": "Failed to accept invitation.",
+  "invitationDeclined": "Invitation declined.",
+  "failedToDeclineInvitation": "Failed to decline invitation.",
+
+  "noHouseholdSelectedHome": "No household selected.",
+  "selectHousehold": "Select Household",
+  "backToHouseholdsTooltip": "Back to households",
+  "householdSettingsTooltip": "Household Settings",
+  "navOverview": "Overview",
+  "navScan": "Scan",
+  "navRemoved": "Taken Out",
+  "searchBarHint": "Search items, boxes, cabinets...",
+  "summarySection": "Summary",
+  "recentItemsSection": "Recently Added",
+  "recentItemsEmpty": "No items yet",
+  "showAll": "Show all",
+  "itemQuantityShort": "{count}×",
+  "@itemQuantityShort": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "noRemovedItems": "No removed items",
+  "noRemovedItemsSubtitle": "Temporarily removed items will appear here.",
+
+  "cabinetsTitle": "Cabinets",
+  "failedToLoadCabinets": "Failed to load cabinets.",
+  "noCabinetsYet": "No cabinets yet",
+  "noCabinetsSubtitle": "Create your first cabinet to start organizing.",
+  "editCabinet": "Edit Cabinet",
+  "newCabinet": "New Cabinet",
+  "cabinetTitleHint": "e.g., Kitchen Cabinet",
+  "locationHint": "e.g., Kitchen, Living Room",
+  "cabinetUpdated": "Cabinet updated.",
+  "cabinetCreated": "Cabinet created.",
+  "failedToUpdateCabinet": "Failed to update cabinet.",
+  "failedToCreateCabinet": "Failed to create cabinet.",
+  "failedToLoadCabinet": "Failed to load cabinet.",
+  "createCabinet": "Create Cabinet",
+  "cabinetFallbackTitle": "Cabinet",
+  "deleteCabinet": "Delete Cabinet",
+  "deleteCabinetConfirm": "Contains {boxes} box(es) and {items} item(s).",
+  "@deleteCabinetConfirm": {
+    "placeholders": {
+      "boxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "deleteCabinetEmpty": "This cabinet is empty.",
+  "deleteAlsoContents": "Delete contents too",
+  "deleteKeepContents": "Keep contents",
+  "cabinetDeleted": "Cabinet deleted.",
+  "failedToDeleteCabinet": "Failed to delete cabinet.",
+  "failedToLoadCabinetDetails": "Failed to load cabinet details.",
+  "addBox": "Add Box",
+  "cabinetNumber": "Cabinet #{number}",
+  "@cabinetNumber": {
+    "placeholders": {
+      "number": { "type": "String" }
+    }
+  },
+  "boxesCount": "Boxes ({count})",
+  "@boxesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noBoxesInCabinet": "No boxes in this cabinet.",
+  "noLooseItemsInCabinet": "No loose items in this cabinet.",
+
+  "boxesTitle": "Boxes",
+  "failedToLoadBoxes": "Failed to load boxes.",
+  "noBoxesYet": "No boxes yet",
+  "noBoxesSubtitle": "Create your first box to start organizing items.",
+  "createBox": "Create Box",
+  "editBox": "Edit Box",
+  "newBox": "New Box",
+  "boxTitleHint": "e.g., Electronics Box",
+  "boxCategoryHint": "e.g., Electronics, Tools",
+  "cabinetOptionalLabel": "Cabinet (optional)",
+  "noCabinet": "No cabinet",
+  "parentBoxOptionalLabel": "Parent Box (optional)",
+  "noParentBox": "No parent box",
+  "boxUpdated": "Box updated.",
+  "boxCreated": "Box created.",
+  "failedToUpdateBox": "Failed to update box.",
+  "failedToCreateBox": "Failed to create box.",
+  "failedToLoadFormData": "Failed to load form data.",
+  "validationEnterTitle": "Please enter a title.",
+  "boxFallbackTitle": "Box",
+  "dataMatrixCode": "Data Matrix Code",
+  "showPrintCode": "Show / Print Code",
+  "addSubBox": "Add Sub-Box",
+  "addItem": "Add Item",
+  "deleteBox": "Delete Box",
+  "deleteBoxConfirm": "Contains {subBoxes} sub-box(es) and {items} item(s).",
+  "@deleteBoxConfirm": {
+    "placeholders": {
+      "subBoxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "deleteBoxEmpty": "This box is empty.",
+  "boxDeleted": "Box deleted.",
+  "failedToDeleteBox": "Failed to delete box.",
+  "failedToLoadBoxDetails": "Failed to load box details.",
+  "boxNumber": "Box #{number}",
+  "@boxNumber": {
+    "placeholders": {
+      "number": { "type": "String" }
+    }
+  },
+  "subBoxesCount": "Sub-Boxes ({count})",
+  "@subBoxesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "itemsCount": "Items ({count})",
+  "@itemsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noSubBoxes": "No sub-boxes.",
+  "noItemsInBox": "No items in this box.",
+
+  "itemsTitle": "Items",
+  "goToItemNumberTooltip": "Go to item #",
+  "goToItemNumberTitle": "Go to item #",
+  "itemNumberHint": "Item number",
+  "searchItemsHint": "Search items...",
+  "filterAll": "All",
+  "failedToLoadItems": "Failed to load items.",
+  "noItemsYet": "No items yet",
+  "noItemsSubtitle": "Add your first item to start tracking.",
+  "addItemAction": "Add Item",
+  "noMatches": "No matches",
+  "noMatchesSubtitle": "Try a different search or filter.",
+  "itemNotFound": "Item #{number} not found.",
+  "@itemNotFound": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "editItem": "Edit Item",
+  "newItem": "New Item",
+  "itemTitleHint": "e.g., USB Cable",
+  "noCategoryOption": "No category",
+  "validationQuantityMin": "Must be 1 or more.",
+  "scanProductCode": "Scan product code",
+  "productBarcode": "Product barcode (EAN, QR, …)",
+  "boxOptionalLabel": "Box (optional)",
+  "noBoxOption": "No box",
+  "purchaseInformation": "Purchase Information",
+  "purchaseDatePicker": "Purchase Date",
+  "priceLabel": "Price",
+  "currencyLabel": "Currency",
+  "warrantyUntilPicker": "Warranty Until",
+  "createItem": "Create Item",
+  "itemUpdated": "Item updated.",
+  "itemCreated": "Item created.",
+  "failedToUpdateItem": "Failed to update item.",
+  "failedToCreateItem": "Failed to create item.",
+  "barcodeScanSheetTitle": "Scan product code",
+  "itemFallbackTitle": "Item",
+  "removeItem": "Remove Item",
+  "deleteItem": "Delete Item",
+  "deleteItemConfirm": "Are you sure you want to delete this item?",
+  "itemDeleted": "Item deleted.",
+  "failedToDeleteItem": "Failed to delete item.",
+  "failedToLoadItemDetails": "Failed to load item details.",
+  "itemNumber": "Item #{number}",
+  "@itemNumber": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "quantityDetailLabel": "Quantity",
+  "quantityAvailableOf": "{available} / {total} available",
+  "@quantityAvailableOf": {
+    "placeholders": {
+      "available": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "addQuantityTitle": "Add quantity",
+  "addQuantityHint": "How many do you want to add?",
+  "addQuantitySuccess": "{count} added.",
+  "@addQuantitySuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "colorDetailLabel": "Color",
+  "purchaseDateLabel": "Purchase Date",
+  "purchasePriceLabel": "Purchase Price",
+  "warrantyUntilLabel": "Warranty Until",
+
+  "removeItemTitle": "Remove Item",
+  "noneAvailableAlreadyRemoved": "None available – everything already removed.",
+  "quantityAvailable": "Quantity ({count} available)",
+  "@quantityAvailable": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removeTemporary": "Temporary",
+  "removePermanent": "Permanent",
+  "temporarilyRemoved": "Item temporarily removed.",
+  "permanentlyRemoved": "Item permanently removed.",
+  "errorRemoving": "Error while removing.",
+
+  "activeRemovalsTitle": "Active Removals",
+  "failedToLoadRemovals": "Failed to load removals.",
+  "noActiveRemovals": "No active removals",
+  "noActiveRemovalsSubtitle": "Items that are temporarily removed will appear here.",
+  "removalTypeTemporary": "Temporary",
+  "removalTypePermanent": "Permanent",
+  "quantityOut": "Quantity out: {count}",
+  "@quantityOut": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "reasonPrefix": "Reason: {reason}",
+  "@reasonPrefix": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  },
+  "returnButton": "Return",
+
+  "returnItemTitle": "Return Item",
+  "currentlyOut": "Currently out: {count}",
+  "@currentlyOut": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quantityToReturn": "Quantity to return: {count}",
+  "@quantityToReturn": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnedCount": "Returned {count} item(s).",
+  "@returnedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "failedToReturnItem": "Failed to return item.",
+
+  "scanCode": "Scan Code",
+  "scanTorch": "Torch",
+  "scanFlip": "Flip",
+  "noHouseholdSelectedError": "No household selected.",
+  "noItemFoundForCode": "No item found for this code.",
+  "entityNotFound": "Entity not found in current household.",
+  "failedToLookUpCode": "Failed to look up scanned code.",
+
+  "categoriesAndTagsTitle": "Categories & Tags",
+  "tabItemCategories": "Item Categories",
+  "tabBoxCategories": "Box Categories",
+  "tabCabinetCategories": "Cabinet Categories",
+  "tabTags": "Tags",
+  "newTagHint": "New tag…",
+  "newCategoryHint": "New category…",
+  "noEntriesYet": "No entries yet.\nAdd one above.",
+  "couldNotAdd": "Could not add: {error}",
+  "@couldNotAdd": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "couldNotDelete": "Could not delete: {error}",
+  "@couldNotDelete": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "deleteTooltip": "Delete",
+  "multipleItemsForCode": "Multiple items for this code",
+  "correctQuantity": "Correct quantity",
+  "labelAvailable": "Available",
+  "labelTotal": "Total",
+  "quantityCorrected": "Quantity corrected",
+
+  "tabAll": "All",
+  "removeBoxTitle": "Take out box",
+  "reasonOptionalHint": "Reason (optional)",
+  "boxTakenOut": "Box taken out.",
+  "failedToRemoveBox": "Failed to take out box.",
+  "returnBoxTitle": "Return box",
+  "returnBox": "Return to place",
+  "boxReturnedSuccess": "Box returned.",
+  "failedToReturnBox": "Failed to return box.",
+  "boxIsOut": "Taken out",
+  "noRemovedBoxes": "No taken-out boxes",
+  "noRemovedBoxesSubtitle": "Taken-out boxes will appear here.",
+
+  "revokeInvitation": "Revoke invitation",
+  "revokeInvitationConfirm": "Really revoke the invitation to {email}?",
+  "@revokeInvitationConfirm": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "invitationRevoked": "Invitation revoked.",
+  "failedToRevokeInvitation": "Failed to revoke invitation.",
+
+  "leaveHousehold": "Leave household",
+  "leaveHouseholdConfirm": "Do you really want to leave this household?",
+  "leftHousehold": "Left household.",
+  "failedToLeaveHousehold": "Failed to leave household.",
+
+  "signOutConfirmTitle": "Really sign out?",
+  "signOutConfirmContent": "You will be signed out of your account.",
+
+  "cannotInviteYourself": "You cannot invite yourself.",
+
+  "deleteCategoryTitle": "Delete Category",
+  "deleteCategoryConfirm": "Really delete \"{name}\"? The category will also be removed from all cabinets, boxes, and items.",
+  "@deleteCategoryConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  }
+}

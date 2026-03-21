@@ -10,7 +10,9 @@ import '../../models/box.dart';
 import '../../models/cabinet.dart';
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
+import '../../services/item_service.dart';
 import '../../widgets/qr_code_widget.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 /// Full-screen camera scanner for QR codes and DataMatrix codes.
 ///
@@ -25,10 +27,20 @@ class ScanScreen extends StatefulWidget {
 
 class _ScanScreenState extends State<ScanScreen> {
   final MobileScannerController _controller = MobileScannerController(
-    formats: [BarcodeFormat.qrCode, BarcodeFormat.dataMatrix],
+    formats: [
+      BarcodeFormat.qrCode,
+      BarcodeFormat.dataMatrix,
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+      BarcodeFormat.code128,
+      BarcodeFormat.code39,
+    ],
     detectionSpeed: DetectionSpeed.normal,
   );
 
+  final _itemService = ItemService();
   String? _lastScanResult;
   Timer? _resultClearTimer;
   bool _isProcessing = false;
@@ -42,6 +54,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final size = MediaQuery.sizeOf(context);
     final scanAreaSize = size.width * 0.7;
 
@@ -72,10 +85,10 @@ class _ScanScreenState extends State<ScanScreen> {
                       icon: const Icon(Icons.close, color: Colors.white),
                       iconSize: 28,
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Scan Code',
-                        style: TextStyle(
+                        l.scanCode,
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
@@ -143,13 +156,13 @@ class _ScanScreenState extends State<ScanScreen> {
                         // Torch toggle
                         _ControlButton(
                           icon: Icons.flash_on,
-                          label: 'Torch',
+                          label: l.scanTorch,
                           onPressed: () => _controller.toggleTorch(),
                         ),
                         // Camera flip
                         _ControlButton(
                           icon: Icons.cameraswitch,
-                          label: 'Flip',
+                          label: l.scanFlip,
                           onPressed: () => _controller.switchCamera(),
                         ),
                       ],
@@ -171,15 +184,15 @@ class _ScanScreenState extends State<ScanScreen> {
       final rawValue = barcode.rawValue;
       if (rawValue == null || rawValue.isEmpty) continue;
 
-      final parsed = QrCodeData.tryParse(rawValue);
-      if (parsed == null) {
-        _showResult('Unrecognized: $rawValue');
-        continue;
-      }
-
       _isProcessing = true;
-      _showResult(parsed.displayLabel);
-      _resolveAndNavigate(parsed);
+      final parsed = QrCodeData.tryParse(rawValue);
+      if (parsed != null) {
+        _showResult(parsed.displayLabel);
+        _resolveAndNavigate(parsed, externalBarcode: null);
+      } else {
+        _showResult(rawValue);
+        _resolveAndNavigate(null, externalBarcode: rawValue);
+      }
       return;
     }
   }
@@ -192,58 +205,97 @@ class _ScanScreenState extends State<ScanScreen> {
     });
   }
 
-  Future<void> _resolveAndNavigate(QrCodeData parsed) async {
+  Future<void> _navigateTo(String route) async {
+    await _controller.stop();
+    if (mounted) await context.push(route);
+    if (mounted) _controller.start();
+  }
+
+  Future<void> _resolveAndNavigate(
+    QrCodeData? parsed, {
+    required String? externalBarcode,
+  }) async {
     final householdProvider =
         Provider.of<HouseholdProvider>(context, listen: false);
     final household = householdProvider.currentHousehold;
 
     if (household == null) {
-      _showError('No household selected.');
+      _showError(AppLocalizations.of(context)!.noHouseholdSelectedError);
       _isProcessing = false;
       return;
     }
 
+    // Capture localized strings before any async gap.
+    final noItemFoundMsg = AppLocalizations.of(context)!.noItemFoundForCode;
+    final entityNotFoundMsg = AppLocalizations.of(context)!.entityNotFound;
+    final failedToLookUpMsg = AppLocalizations.of(context)!.failedToLookUpCode;
+    final multipleMsg = AppLocalizations.of(context)!.multipleItemsForCode;
+
     try {
+      // External barcode (e.g. EAN on food products)
+      if (externalBarcode != null) {
+        final items = await _itemService.findAllByExternalBarcode(
+          household.id,
+          externalBarcode,
+        );
+        if (items.isEmpty) {
+          _showError(noItemFoundMsg);
+          return;
+        }
+        if (items.length == 1) {
+          await _navigateTo('/items/${items.first.id}');
+          return;
+        }
+        // Multiple items share this barcode — let user pick
+        await _controller.stop();
+        if (!mounted) return;
+        final picked = await showModalBottomSheet<Item>(
+          context: context,
+          builder: (ctx) => _ItemPickerSheet(
+            title: multipleMsg,
+            items: items,
+          ),
+        );
+        if (mounted && picked != null) {
+          await context.push('/items/${picked.id}');
+        }
+        if (mounted) _controller.start();
+        return;
+      }
+
       final supabase = Supabase.instance.client;
-      final number = int.tryParse(parsed.number);
+      final containerNum = parsed!.number.toUpperCase();
 
       switch (parsed.type) {
         case QrEntityType.cabinet:
-          if (number == null) break;
           final rows = await supabase
               .from('cabinets')
               .select()
               .eq('household_id', household.id)
-              .eq('container_number', number)
+              .eq('container_number', containerNum)
               .limit(1);
           if ((rows as List).isNotEmpty) {
             final cabinet = Cabinet.fromJson(rows.first);
-            if (mounted) {
-              context.push('/cabinets/${cabinet.id}');
-            }
+            await _navigateTo('/cabinets/${cabinet.id}');
             return;
           }
           break;
 
         case QrEntityType.box:
-          if (number == null) break;
           final rows = await supabase
               .from('boxes')
               .select()
               .eq('household_id', household.id)
-              .eq('container_number', number)
+              .eq('container_number', containerNum)
               .limit(1);
           if ((rows as List).isNotEmpty) {
             final box = ItemBox.fromJson(rows.first);
-            if (mounted) {
-              context.push('/boxes/${box.id}');
-            }
+            await _navigateTo('/boxes/${box.id}');
             return;
           }
           break;
 
         case QrEntityType.item:
-          // Items use their ID or a sequential number as the identifier
           final rows = await supabase
               .from('items')
               .select()
@@ -252,19 +304,16 @@ class _ScanScreenState extends State<ScanScreen> {
               .limit(1);
           if ((rows as List).isNotEmpty) {
             final item = Item.fromJson(rows.first);
-            if (mounted) {
-              context.push('/items/${item.id}');
-            }
+            await _navigateTo('/items/${item.id}');
             return;
           }
           break;
       }
 
-      _showError('Entity not found in current household.');
+      _showError(entityNotFoundMsg);
     } catch (e) {
-      _showError('Failed to look up scanned code.');
+      _showError(failedToLookUpMsg);
     } finally {
-      // Brief delay before allowing next scan
       await Future.delayed(const Duration(milliseconds: 500));
       _isProcessing = false;
     }
@@ -421,6 +470,55 @@ class _ControlButton extends StatelessWidget {
           style: const TextStyle(color: Colors.white70, fontSize: 12),
         ),
       ],
+    );
+  }
+}
+
+class _ItemPickerSheet extends StatelessWidget {
+  final String title;
+  final List<Item> items;
+
+  const _ItemPickerSheet({required this.title, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(title, style: theme.textTheme.titleMedium),
+          ),
+          const SizedBox(height: 8),
+          ...items.map(
+            (item) => ListTile(
+              leading: Text(
+                '#${item.itemNumber}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              title: Text(item.title),
+              subtitle: item.description != null ? Text(item.description!) : null,
+              onTap: () => Navigator.of(context).pop(item),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 }

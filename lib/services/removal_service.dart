@@ -77,17 +77,24 @@ class RemovalService {
   }
 
   /// Records a partial or full return against an existing removal.
+  /// [quantityRemoved] is the original removal quantity — only sets
+  /// [returned_at] when the return is complete, so partial returns remain
+  /// visible in the active_removals view.
   Future<ItemRemoval> returnItem(
     String removalId,
     int quantityReturned,
+    int quantityRemoved,
   ) async {
+    final isFullyReturned = quantityReturned >= quantityRemoved;
+    final updates = <String, dynamic>{
+      'quantity_returned': quantityReturned,
+      'returned_by': _userId,
+      if (isFullyReturned)
+        'returned_at': DateTime.now().toUtc().toIso8601String(),
+    };
     final data = await _client
         .from('item_removals')
-        .update({
-          'quantity_returned': quantityReturned,
-          'returned_at': DateTime.now().toUtc().toIso8601String(),
-          'returned_by': _userId,
-        })
+        .update(updates)
         .eq('id', removalId)
         .select()
         .single();
@@ -129,5 +136,18 @@ class RemovalService {
         .eq('item_id', itemId)
         .order('removed_at', ascending: false);
     return (data as List).map((e) => ItemRemoval.fromJson(e)).toList();
+  }
+
+  /// Marks all active (unreturned) removals for a given item as fully returned.
+  Future<void> returnAllActiveForItem(String itemId) async {
+    final data = await _client
+        .from('active_removals')
+        .select('id, quantity_removed, quantity_out')
+        .eq('item_id', itemId);
+    for (final row in (data as List)) {
+      final qRemoved = row['quantity_removed'] as int;
+      // returning all remaining → fully returned
+      await returnItem(row['id'] as String, qRemoved, qRemoved);
+    }
   }
 }

@@ -6,3 +6,4 @@ export 'invitation.dart';
 export 'item.dart';
 export 'item_photo.dart';
 export 'item_removal.dart';
+export 'box_removal.dart';

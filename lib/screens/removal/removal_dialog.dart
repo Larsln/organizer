@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/item.dart';
 import '../../models/item_removal.dart';
-import '../../providers/household_provider.dart';
+import '../../services/item_service.dart';
 import '../../services/removal_service.dart' hide RemovalType;
+import '../../providers/household_provider.dart';
 
 /// A dialog for removing an item (temporarily or permanently).
 class RemovalDialog extends StatefulWidget {
@@ -23,9 +26,9 @@ class RemovalDialog extends StatefulWidget {
 
 class _RemovalDialogState extends State<RemovalDialog> {
   final _removalService = RemovalService();
-  final _reasonController = TextEditingController();
+  final _itemService = ItemService();
+  final _quantityController = TextEditingController(text: '1');
 
-  RemovalType _removalType = RemovalType.temporary;
   late int _quantity;
   int _availableQuantity = 1;
   bool _isSubmitting = false;
@@ -44,8 +47,10 @@ class _RemovalDialogState extends State<RemovalDialog> {
       final out = await _removalService.getQuantityOut(widget.item.id);
       if (mounted) {
         setState(() {
-          _availableQuantity = (widget.item.quantity - out).clamp(0, widget.item.quantity);
+          _availableQuantity =
+              (widget.item.quantity - out).clamp(0, widget.item.quantity);
           _quantity = _availableQuantity.clamp(1, _availableQuantity);
+          _quantityController.text = _quantity.toString();
           _loadingAvailable = false;
         });
       }
@@ -56,11 +61,29 @@ class _RemovalDialogState extends State<RemovalDialog> {
 
   @override
   void dispose() {
-    _reasonController.dispose();
+    _quantityController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  void _adjustQuantity(int delta) {
+    final newVal = (_quantity + delta).clamp(1, _availableQuantity);
+    setState(() {
+      _quantity = newVal;
+      _quantityController.text = newVal.toString();
+    });
+  }
+
+  void _onQuantityChanged(String value) {
+    final parsed = int.tryParse(value);
+    if (parsed != null) {
+      setState(() {
+        _quantity = parsed.clamp(1, _availableQuantity);
+      });
+    }
+  }
+
+  Future<void> _submit(RemovalType type) async {
+    final l = AppLocalizations.of(context)!;
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
     if (household == null) return;
@@ -68,47 +91,31 @@ class _RemovalDialogState extends State<RemovalDialog> {
     setState(() => _isSubmitting = true);
 
     try {
-      if (_removalType == RemovalType.temporary) {
+      if (type == RemovalType.temporary) {
         await _removalService.temporaryRemove(
           widget.item.id,
           household.id,
           _quantity,
           fromBoxId: widget.item.boxId,
           fromCabinetId: widget.item.cabinetId,
-          reason: _reasonController.text.trim().isEmpty
-              ? null
-              : _reasonController.text.trim(),
         );
       } else {
-        await _removalService.permanentRemove(
-          widget.item.id,
-          household.id,
-          _quantity,
-          fromBoxId: widget.item.boxId,
-          fromCabinetId: widget.item.cabinetId,
-          reason: _reasonController.text.trim().isEmpty
-              ? null
-              : _reasonController.text.trim(),
-        );
+        final newQuantity = widget.item.quantity - _quantity;
+        if (newQuantity <= 0) {
+          await _itemService.deleteItem(widget.item.id);
+        } else {
+          await _itemService.updateItem(widget.item.id, {'quantity': newQuantity});
+        }
       }
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _removalType == RemovalType.temporary
-                  ? 'Item temporarily removed.'
-                  : 'Item permanently removed.',
-            ),
-          ),
-        );
         widget.onCompleted?.call();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to remove item.')),
+          SnackBar(content: Text(l.errorRemoving)),
         );
         setState(() => _isSubmitting = false);
       }
@@ -117,10 +124,22 @@ class _RemovalDialogState extends State<RemovalDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final canSubmit = !_isSubmitting && !_loadingAvailable && _availableQuantity > 0;
 
     return AlertDialog(
-      title: const Text('Remove Item'),
+      title: Row(
+        children: [
+          Expanded(child: Text(l.removeItemTitle)),
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -132,112 +151,102 @@ class _RemovalDialogState extends State<RemovalDialog> {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // Removal type
-            Text('Removal Type', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 8),
-            RadioGroup<RemovalType>(
-              groupValue: _removalType,
-              onChanged: (value) {
-                if (value != null) setState(() => _removalType = value);
-              },
-              child: Column(
-                children: [
-                  RadioListTile<RemovalType>(
-                    title: const Text('Temporary'),
-                    subtitle: const Text('Can be returned later'),
-                    value: RemovalType.temporary,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  RadioListTile<RemovalType>(
-                    title: const Text('Permanent'),
-                    subtitle: const Text('Will not be returned'),
-                    value: RemovalType.permanent,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Quantity slider
+            // Quantity stepper
             if (_loadingAvailable)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: LinearProgressIndicator(),
               )
             else if (_availableQuantity <= 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'None available — all already removed.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+              Text(
+                l.noneAvailableAlreadyRemoved,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.error,
                 ),
               )
             else ...[
               Text(
-                'Quantity: $_quantity  ($_availableQuantity available)',
+                l.quantityAvailable(_availableQuantity),
                 style: theme.textTheme.labelLarge,
               ),
-              if (_availableQuantity > 1)
-                Slider(
-                  value: _quantity.toDouble(),
-                  min: 1,
-                  max: _availableQuantity.toDouble(),
-                  divisions: _availableQuantity - 1,
-                  label: _quantity.toString(),
-                  onChanged: (value) {
-                    setState(() => _quantity = value.round());
-                  },
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Only 1 available',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton.outlined(
+                    onPressed: _quantity > 1 ? () => _adjustQuantity(-1) : null,
+                    icon: const Icon(Icons.remove),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _quantityController,
+                      textAlign: TextAlign.center,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: _onQuantityChanged,
+                      decoration: const InputDecoration(
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      ),
                     ),
                   ),
-                ),
-            ],
-            const SizedBox(height: 16),
-
-            // Reason
-            TextField(
-              controller: _reasonController,
-              decoration: const InputDecoration(
-                labelText: 'Reason (optional)',
-                hintText: 'Why is this being removed?',
-                border: OutlineInputBorder(),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    onPressed: _quantity < _availableQuantity
+                        ? () => _adjustQuantity(1)
+                        : null,
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
               ),
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
+            ],
+
+            const SizedBox(height: 20),
+
+            // Action buttons
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonal(
+                    onPressed: canSubmit ? () => _submit(RemovalType.temporary) : null,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l.removeTemporary),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: canSubmit ? () => _submit(RemovalType.permanent) : null,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: colorScheme.error,
+                      foregroundColor: colorScheme.onError,
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l.removePermanent),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _isSubmitting || _loadingAvailable || _availableQuantity <= 0 ? null : _submit,
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Remove'),
-        ),
-      ],
+      actions: const [],
     );
   }
 }

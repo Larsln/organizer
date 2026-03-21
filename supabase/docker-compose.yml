@@ -45,7 +45,12 @@ services:
     container_name: supabase-kong
     ports:
       - "8100:8000"
-      - "8443:8443"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.supabase.rule=Host(`${API_DOMAIN}`)"
+      - "traefik.http.routers.supabase.entrypoints=websecure"
+      - "traefik.http.routers.supabase.tls.certresolver=letsencrypt"
+      - "traefik.http.services.supabase.loadbalancer.server.port=8000"
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /home/kong/kong.yml
@@ -152,7 +157,7 @@ services:
     image: supabase/storage-api:v1.11.13
     container_name: supabase-storage
     ports:
-      - "5000:5000"
+      - "5001:5000"
     environment:
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}

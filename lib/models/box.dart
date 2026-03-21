@@ -1,11 +1,12 @@
 class ItemBox {
   final String id;
   final String householdId;
-  final int containerNumber;
+  final String containerNumber;
   final String? cabinetId;
   final String? parentBoxId;
   final String title;
   final String? category;
+  final List<String> categories;
   final String? description;
   final String? color;
   final String? qrCodeData;
@@ -21,6 +22,7 @@ class ItemBox {
     this.parentBoxId,
     required this.title,
     this.category,
+    this.categories = const [],
     this.description,
     this.color,
     this.qrCodeData,
@@ -33,11 +35,15 @@ class ItemBox {
     return ItemBox(
       id: json['id'] as String,
       householdId: json['household_id'] as String,
-      containerNumber: json['container_number'] as int,
+      containerNumber: json['container_number'].toString(),
       cabinetId: json['cabinet_id'] as String?,
       parentBoxId: json['parent_box_id'] as String?,
       title: json['title'] as String,
       category: json['category'] as String?,
+      categories: (json['categories'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
       description: json['description'] as String?,
       color: json['color'] as String?,
       qrCodeData: json['qr_code_data'] as String?,
@@ -56,6 +62,7 @@ class ItemBox {
       'parent_box_id': parentBoxId,
       'title': title,
       'category': category,
+      'categories': categories,
       'description': description,
       'color': color,
       'qr_code_data': qrCodeData,
@@ -68,11 +75,12 @@ class ItemBox {
   ItemBox copyWith({
     String? id,
     String? householdId,
-    int? containerNumber,
+    String? containerNumber,
     String? cabinetId,
     String? parentBoxId,
     String? title,
     String? category,
+    List<String>? categories,
     String? description,
     String? color,
     String? qrCodeData,
@@ -88,6 +96,7 @@ class ItemBox {
       parentBoxId: parentBoxId ?? this.parentBoxId,
       title: title ?? this.title,
       category: category ?? this.category,
+      categories: categories ?? this.categories,
       description: description ?? this.description,
       color: color ?? this.color,
       qrCodeData: qrCodeData ?? this.qrCodeData,

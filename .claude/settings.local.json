@@ -17,7 +17,31 @@
       "Bash(curl -s -X POST http://localhost:8100/rest/v1/households -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Content-Type: application/json\" -H \"Prefer: return=representation\" -d '{\"\"name\"\":\"\"Test\"\",\"\"created_by\"\":\"\"00000000-0000-0000-0000-000000000001\"\"}')",
       "Bash(curl -s http://localhost:8100/rest/v1/households -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\")",
       "Bash(docker exec -e PGPASSWORD=your-super-secret-and-long-postgres-password supabase-db psql -U supabase_admin -d postgres -c \":*)",
-      "Bash(docker exec supabase-db psql -U postgres -d postgres -c \":*)"
+      "Bash(docker exec supabase-db psql -U postgres -d postgres -c \":*)",
+      "Bash(flutter --version)",
+      "Bash(flutter build:*)",
+      "Bash(docker --version)",
+      "Bash(brew --version)",
+      "Bash(brew install:*)",
+      "Bash(sudo mkdir:*)",
+      "Bash(ipconfig getifaddr:*)",
+      "Bash(brew list:*)",
+      "Bash(1:*)",
+      "Bash(docker restart:*)",
+      "Bash(curl -s http://localhost:8100/rest/v1/ -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0\")",
+      "Bash(flutter gen-l10n:*)",
+      "Bash(find /Users/lars/Git/organizer -name app_localizations*.dart)",
+      "Bash(python3 -:*)",
+      "Bash(python3 -c \"import sys,json; [print\\(c.get\\(''''Name'''',''''''''\\), c.get\\(''''State'''',''''''''\\)\\) for c in json.load\\(sys.stdin\\)]\")",
+      "Bash(python3:*)",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"SELECT entity_type, count\\(*\\) FROM categories GROUP BY entity_type;\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres <<'EOSQL':*)",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"DELETE FROM public.categories WHERE entity_type IN \\(''box'', ''cabinet''\\);\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"ALTER TABLE public.categories DROP CONSTRAINT IF EXISTS categories_entity_type_check;\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"ALTER TABLE public.categories ADD CONSTRAINT categories_entity_type_check CHECK \\(entity_type = ''shared''\\);\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"UPDATE public.categories SET entity_type = ''shared'';\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"ALTER TABLE public.categories DROP CONSTRAINT IF EXISTS categories_household_id_entity_type_name_key;\")",
+      "Bash(PGPASSWORD=organizer-local-postgres-password docker exec -e PGPASSWORD=organizer-local-postgres-password supabase-db psql -U supabase_admin -d postgres -c \"ALTER TABLE public.categories ADD CONSTRAINT categories_household_id_name_key UNIQUE \\(household_id, name\\);\")"
     ]
   }
 }

@@ -25,6 +25,7 @@ class CabinetService {
   Future<Cabinet> createCabinet(
     String householdId,
     String title, {
+    List<String>? categories,
     String? description,
     String? location,
   }) async {
@@ -33,6 +34,7 @@ class CabinetService {
         .insert({
           'household_id': householdId,
           'title': title,
+          'categories': categories ?? [],
           'description': description,
           'location': location,
           'created_by': _userId,
@@ -45,11 +47,13 @@ class CabinetService {
   Future<Cabinet> updateCabinet(
     String id, {
     String? title,
+    List<String>? categories,
     String? description,
     String? location,
   }) async {
     final updates = <String, dynamic>{};
     if (title != null) updates['title'] = title;
+    if (categories != null) updates['categories'] = categories;
     if (description != null) updates['description'] = description;
     if (location != null) updates['location'] = location;
 

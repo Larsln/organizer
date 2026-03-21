@@ -31,6 +31,7 @@ class HouseholdProvider extends ChangeNotifier {
   }
 
   String? get currentUserId => _service.currentUserId;
+  String? get currentUserEmail => _service.currentUserEmail;
 
   // ── Households ─────────────────────────────────────────────────────
 
@@ -169,7 +170,7 @@ class HouseholdProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = 'Failed to send invitation.';
+      _error = e.toString();
       _isLoading = false;
       notifyListeners();
       return false;
@@ -209,7 +210,48 @@ class HouseholdProvider extends ChangeNotifier {
       await loadHouseholds();
       return true;
     } catch (e) {
-      _error = 'Failed to accept invitation.';
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> revokeInvitation(String invitationId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _service.revokeInvitation(invitationId);
+      _invitations.removeWhere((i) => i.id == invitationId);
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> leaveHousehold(String householdId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _service.leaveHousehold(householdId);
+      _households.removeWhere((h) => h.id == householdId);
+      if (_currentHousehold?.id == householdId) {
+        _currentHousehold = null;
+        _members = [];
+        _invitations = [];
+      }
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
       _isLoading = false;
       notifyListeners();
       return false;

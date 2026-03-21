@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/invitation.dart';
 import '../../providers/household_provider.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class InvitationsScreen extends StatefulWidget {
   const InvitationsScreen({super.key});
@@ -26,17 +27,12 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
 
     if (!mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invitation accepted!'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } else {
+    final l = AppLocalizations.of(context)!;
+
+    if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? 'Failed to accept invitation.'),
+          content: Text(provider.error ?? l.failedToAcceptInvitation),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -50,17 +46,12 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
 
     if (!mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invitation declined.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } else {
+    final l = AppLocalizations.of(context)!;
+
+    if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? 'Failed to decline invitation.'),
+          content: Text(provider.error ?? l.failedToDeclineInvitation),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -70,13 +61,14 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final provider = context.watch<HouseholdProvider>();
     final invitations = provider.myInvitations;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Invitations'),
+        title: Text(l.invitationsTitle),
       ),
       body: provider.isLoading && invitations.isEmpty
           ? const Center(child: CircularProgressIndicator())
@@ -92,7 +84,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'No pending invitations',
+                        l.noPendingInvitations,
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
@@ -124,7 +116,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Household: ${invitation.householdId}',
+                                      l.householdLabel(invitation.householdId),
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall
@@ -137,7 +129,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Invited by: ${invitation.invitedBy}',
+                                l.invitedBy(invitation.invitedBy),
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodyMedium
@@ -147,7 +139,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Role: ${invitation.role.name}',
+                                l.rolePrefix(invitation.role.name),
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall
@@ -164,7 +156,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                                         ? null
                                         : () =>
                                             _handleDecline(invitation),
-                                    child: const Text('Decline'),
+                                    child: Text(l.decline),
                                   ),
                                   const SizedBox(width: 8),
                                   FilledButton(
@@ -172,7 +164,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                                         ? null
                                         : () =>
                                             _handleAccept(invitation),
-                                    child: const Text('Accept'),
+                                    child: Text(l.accept),
                                   ),
                                 ],
                               ),

@@ -8,6 +8,7 @@ import 'screens/household/household_list_screen.dart';
 import 'screens/household/create_household_screen.dart';
 import 'screens/household/household_settings_screen.dart';
 import 'screens/household/invitations_screen.dart';
+import 'screens/settings/app_settings_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/cabinet/cabinet_list_screen.dart';
 import 'screens/cabinet/cabinet_detail_screen.dart';
@@ -143,6 +144,10 @@ GoRouter createRouter(AuthProvider authProvider) {
       GoRoute(
         path: '/removals',
         builder: (context, state) => const RemovalListScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const AppSettingsScreen(),
       ),
     ],
   );

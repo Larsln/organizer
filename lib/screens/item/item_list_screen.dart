@@ -7,6 +7,7 @@ import '../../providers/household_provider.dart';
 import '../../services/item_service.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/entity_card.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class ItemListScreen extends StatefulWidget {
   const ItemListScreen({super.key});
@@ -68,7 +69,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load items.';
+          _error = AppLocalizations.of(context)!.failedToLoadItems;
           _isLoading = false;
         });
       }
@@ -103,30 +104,31 @@ class _ItemListScreenState extends State<ItemListScreen> {
   }
 
   void _showGotoDialog() {
+    final l = AppLocalizations.of(context)!;
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Go to item #'),
+        title: Text(l.goToItemNumberTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            hintText: 'Item number',
+          decoration: InputDecoration(
+            hintText: l.itemNumberHint,
             prefixText: '#',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => _navigateToNumber(ctx, controller.text),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(l.cancel),
           ),
           FilledButton(
             onPressed: () => _navigateToNumber(ctx, controller.text),
-            child: const Text('Go'),
+            child: Text(l.go),
           ),
         ],
       ),
@@ -142,20 +144,21 @@ class _ItemListScreenState extends State<ItemListScreen> {
       context.push('/items/${match.id}');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Item #$number not found.')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.itemNotFound(number))),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Items'),
+        title: Text(l.itemsTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.tag),
-            tooltip: 'Go to item #',
+            tooltip: l.goToItemNumberTooltip,
             onPressed: _showGotoDialog,
           ),
         ],
@@ -169,7 +172,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
               controller: _searchController,
               onChanged: (_) => _applyFilters(),
               decoration: InputDecoration(
-                hintText: 'Search items...',
+                hintText: l.searchItemsHint,
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -206,7 +209,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: FilterChip(
-                        label: const Text('All'),
+                        label: Text(l.filterAll),
                         selected: _selectedCategory == null,
                         onSelected: (_) {
                           setState(() => _selectedCategory = null);
@@ -252,6 +255,8 @@ class _ItemListScreenState extends State<ItemListScreen> {
   }
 
   Widget _buildBody() {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -263,7 +268,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
           children: [
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _loadItems, child: const Text('Retry')),
+            FilledButton(onPressed: _loadItems, child: Text(l.retry)),
           ],
         ),
       );
@@ -272,9 +277,9 @@ class _ItemListScreenState extends State<ItemListScreen> {
     if (_allItems.isEmpty) {
       return EmptyState(
         icon: Icons.inventory_2,
-        title: 'No items yet',
-        subtitle: 'Add your first item to start tracking.',
-        actionLabel: 'Add Item',
+        title: l.noItemsYet,
+        subtitle: l.noItemsSubtitle,
+        actionLabel: l.addItemAction,
         onAction: () async {
           await context.push('/items/create');
           _loadItems();
@@ -283,10 +288,10 @@ class _ItemListScreenState extends State<ItemListScreen> {
     }
 
     if (_filteredItems.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.search_off,
-        title: 'No matches',
-        subtitle: 'Try a different search or filter.',
+        title: l.noMatches,
+        subtitle: l.noMatchesSubtitle,
       );
     }
 
@@ -305,6 +310,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
                 await context.push('/items/${item.id}');
                 _loadItems();
               },
+              onRemoved: _loadItems,
             ),
           );
         },

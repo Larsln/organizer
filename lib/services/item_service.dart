@@ -55,6 +55,7 @@ class ItemService {
     String? purchaseCurrency,
     DateTime? warrantyUntil,
     String? notes,
+    String? externalBarcode,
   }) async {
     final insert = <String, dynamic>{
       'household_id': householdId,
@@ -79,6 +80,7 @@ class ItemService {
       insert['warranty_until'] = warrantyUntil.toIso8601String();
     }
     if (notes != null) insert['notes'] = notes;
+    if (externalBarcode != null) insert['external_barcode'] = externalBarcode;
 
     final data = await _client
         .from('items')
@@ -100,6 +102,52 @@ class ItemService {
 
   Future<void> deleteItem(String id) async {
     await _client.from('items').delete().eq('id', id);
+  }
+
+  Future<void> deleteItemsByBox(String boxId) async {
+    await _client.from('items').delete().eq('box_id', boxId);
+  }
+
+  Future<void> deleteItemsByCabinet(String cabinetId) async {
+    await _client.from('items').delete().eq('cabinet_id', cabinetId);
+  }
+
+  Future<void> unassignItemsFromBox(String boxId) async {
+    await _client.from('items').update({'box_id': null}).eq('box_id', boxId);
+  }
+
+  Future<void> unassignItemsFromCabinet(String cabinetId) async {
+    await _client.from('items').update({'cabinet_id': null}).eq('cabinet_id', cabinetId);
+  }
+
+  /// Finds an item by its external barcode within a household.
+  Future<Item?> findByExternalBarcode(
+    String householdId,
+    String barcode,
+  ) async {
+    final data = await _client
+        .from('items')
+        .select()
+        .eq('household_id', householdId)
+        .eq('external_barcode', barcode)
+        .limit(1);
+    final list = data as List;
+    if (list.isEmpty) return null;
+    return Item.fromJson(list.first);
+  }
+
+  /// Finds all items sharing the same external barcode within a household.
+  Future<List<Item>> findAllByExternalBarcode(
+    String householdId,
+    String barcode,
+  ) async {
+    final data = await _client
+        .from('items')
+        .select()
+        .eq('household_id', householdId)
+        .eq('external_barcode', barcode)
+        .order('title');
+    return (data as List).map((e) => Item.fromJson(e)).toList();
   }
 
   /// Searches items by title, description, and tags using ilike matching.

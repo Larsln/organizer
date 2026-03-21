@@ -19,6 +19,8 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   String? get userId => _currentUser?.id;
   String? get userEmail => _currentUser?.email;
+  String? get userDisplayName =>
+      _currentUser?.userMetadata?['display_name'] as String?;
 
   AuthProvider() {
     init();
@@ -35,13 +37,16 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> signUp(String email, String password) async {
+  Future<bool> signUp(String email, String password, String displayName) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
-      final response =
-          await _authService.signUp(email: email, password: password);
+      final response = await _authService.signUp(
+        email: email,
+        password: password,
+        displayName: displayName,
+      );
       _currentUser = response.user;
       _isLoading = false;
       notifyListeners();

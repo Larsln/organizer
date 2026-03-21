@@ -10,8 +10,10 @@ import '../../services/cabinet_service.dart';
 import '../../services/box_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
+import '../../widgets/expandable_fab.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class CabinetDetailScreen extends StatefulWidget {
   final String cabinetId;
@@ -65,7 +67,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load cabinet details.';
+          _error = AppLocalizations.of(context)!.failedToLoadCabinetDetails;
           _isLoading = false;
         });
       }
@@ -78,7 +80,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Data Matrix Code'),
+        title: Text(AppLocalizations.of(context)!.dataMatrixCode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -94,56 +96,185 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: Text(AppLocalizations.of(context)!.close),
           ),
           FilledButton.icon(
             onPressed: () =>
                 QrPrintPage.printSingle(data: data, title: _cabinet!.title),
             icon: const Icon(Icons.print, size: 18),
-            label: const Text('Print'),
+            label: Text(AppLocalizations.of(context)!.print),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _deleteCabinet() async {
-    final confirmed = await showDialog<bool>(
+  void _showBoxCardMenu(ItemBox box) {
+    final l = AppLocalizations.of(context)!;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.edit),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await context.push('/boxes/${box.id}/edit');
+                _loadData();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _deleteBox(box);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteBox(ItemBox box) async {
+    final l = AppLocalizations.of(context)!;
+    final householdId =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold!.id;
+    final childBoxes = await _boxService.getChildBoxes(box.id);
+    final items = await _itemService.getItems(householdId, boxId: box.id);
+    if (!mounted) return;
+
+    final hasContent = childBoxes.isNotEmpty || items.isNotEmpty;
+    final deleteContents = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Cabinet'),
-        content: const Text(
-          'Are you sure you want to delete this cabinet? '
-          'All boxes and items inside will be unassigned.',
-        ),
+        title: Text(l.deleteBox),
+        content: Text(hasContent
+            ? l.deleteBoxConfirm(childBoxes.length, items.length)
+            : l.deleteBoxEmpty),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
+          if (hasContent) ...[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.deleteKeepContents),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.deleteAlsoContents),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.delete),
+            ),
         ],
       ),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (deleteContents == null || !mounted) return;
 
     try {
-      await _cabinetService.deleteCabinet(widget.cabinetId);
+      if (deleteContents) {
+        await _itemService.deleteItemsByBox(box.id);
+        for (final child in childBoxes) {
+          await _itemService.deleteItemsByBox(child.id);
+        }
+        await _boxService.deleteChildBoxes(box.id);
+      } else {
+        await _boxService.unassignChildBoxes(box.id);
+        await _itemService.unassignItemsFromBox(box.id);
+      }
+      await _boxService.deleteBox(box.id);
+      if (mounted) {
+        _loadData();
+      }
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cabinet deleted.')),
+          SnackBar(content: Text(l.failedToDeleteBox)),
         );
+      }
+    }
+  }
+
+  // Returns: null = cancel, true = delete contents, false = keep contents
+  Future<bool?> _showDeleteCabinetDialog() {
+    final l = AppLocalizations.of(context)!;
+    final hasContent = _boxes.isNotEmpty || _items.isNotEmpty;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deleteCabinet),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(hasContent
+                ? l.deleteCabinetConfirm(_boxes.length, _items.length)
+                : l.deleteCabinetEmpty),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
+          ),
+          if (hasContent) ...[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.deleteKeepContents),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.deleteAlsoContents),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.delete),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteCabinet() async {
+    final deleteContents = await _showDeleteCabinetDialog();
+    if (deleteContents == null || !mounted) return;
+
+    try {
+      if (deleteContents) {
+        // Delete all items directly in cabinet, then items in each box, then boxes
+        await _itemService.deleteItemsByCabinet(widget.cabinetId);
+        for (final box in _boxes) {
+          await _itemService.deleteItemsByBox(box.id);
+        }
+        await _boxService.deleteBoxesByCabinet(widget.cabinetId);
+      } else {
+        // Unassign: detach boxes and direct items, keep them in the household
+        await _boxService.unassignBoxesFromCabinet(widget.cabinetId);
+        await _itemService.unassignItemsFromCabinet(widget.cabinetId);
+      }
+      await _cabinetService.deleteCabinet(widget.cabinetId);
+      if (mounted) {
         context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to delete cabinet.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.failedToDeleteCabinet)),
         );
       }
     }
@@ -151,9 +282,10 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_cabinet?.title ?? 'Cabinet'),
+        title: Text(_cabinet?.title ?? l.cabinetFallbackTitle),
         actions: [
           if (_cabinet != null)
             PopupMenuButton<String>(
@@ -167,27 +299,27 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                 if (value == 'delete') _deleteCabinet();
               },
               itemBuilder: (ctx) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'edit',
                   child: ListTile(
-                    leading: Icon(Icons.edit_outlined),
-                    title: Text('Edit'),
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(l.edit),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'code',
                   child: ListTile(
-                    leading: Icon(Icons.qr_code_2),
-                    title: Text('Show / Print Code'),
+                    leading: const Icon(Icons.qr_code_2),
+                    title: Text(l.showPrintCode),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading: Icon(Icons.delete_outline, color: Colors.red),
-                    title: Text('Delete', style: TextStyle(color: Colors.red)),
+                    leading: const Icon(Icons.delete_outline, color: Colors.red),
+                    title: Text(l.delete, style: const TextStyle(color: Colors.red)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -196,45 +328,31 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
         ],
       ),
       body: _buildBody(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: _cabinet != null
-          ? FloatingActionButton(
-              onPressed: () => _showAddMenu(),
-              child: const Icon(Icons.add),
+          ? ExpandableFab(
+              actions: [
+                ExpandableFabAction(
+                  icon: Icons.inventory_2,
+                  label: l.addBox,
+                  color: const Color(0xFF5C6BC0),
+                  onPressed: () => context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
+                ),
+                ExpandableFabAction(
+                  icon: Icons.label_outline,
+                  label: l.addItem,
+                  color: const Color(0xFFEF6C00),
+                  onPressed: () => context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
+                ),
+              ],
             )
           : null,
     );
   }
 
-  void _showAddMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.inventory_2),
-              title: const Text('Add Box'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.label_outline),
-              title: const Text('Add Item'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildBody() {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -246,7 +364,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
           children: [
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _loadData, child: const Text('Retry')),
+            FilledButton(onPressed: _loadData, child: Text(l.retry)),
           ],
         ),
       );
@@ -282,7 +400,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                               ),
                             ),
                             Text(
-                              'Cabinet #${cabinet.containerNumber}',
+                              l.cabinetNumber(cabinet.containerNumber),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -319,7 +437,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Boxes (${_boxes.length})',
+                l.boxesCount(_boxes.length),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -329,16 +447,16 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                   context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
+                label: Text(l.add),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (_boxes.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'No boxes in this cabinet.',
+                l.noBoxesInCabinet,
                 textAlign: TextAlign.center,
               ),
             )
@@ -353,6 +471,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                     await context.push('/boxes/${box.id}');
                     _loadData();
                   },
+                  onLongPress: () => _showBoxCardMenu(box),
                 ),
               );
             }),
@@ -363,7 +482,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Items (${_items.length})',
+                l.itemsCount(_items.length),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -373,16 +492,16 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                   context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
+                label: Text(l.add),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (_items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'No loose items in this cabinet.',
+                l.noLooseItemsInCabinet,
                 textAlign: TextAlign.center,
               ),
             )
@@ -397,6 +516,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                     await context.push('/items/${item.id}');
                     _loadData();
                   },
+                  onRemoved: _loadData,
                 ),
               );
             }),

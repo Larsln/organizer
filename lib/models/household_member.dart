@@ -16,11 +16,19 @@ class HouseholdMember {
   final HouseholdRole role;
   final DateTime joinedAt;
 
+  /// Populated from the get_household_member_emails RPC; null until resolved.
+  final String? email;
+
+  /// Display name set by the user during registration; null until resolved.
+  final String? displayName;
+
   const HouseholdMember({
     required this.householdId,
     required this.userId,
     required this.role,
     required this.joinedAt,
+    this.email,
+    this.displayName,
   });
 
   factory HouseholdMember.fromJson(Map<String, dynamic> json) {
@@ -29,6 +37,8 @@ class HouseholdMember {
       userId: json['user_id'] as String,
       role: HouseholdRole.fromString(json['role'] as String),
       joinedAt: DateTime.parse(json['joined_at'] as String),
+      email: json['email'] as String?,
+      displayName: json['display_name'] as String?,
     );
   }
 
@@ -46,12 +56,16 @@ class HouseholdMember {
     String? userId,
     HouseholdRole? role,
     DateTime? joinedAt,
+    String? email,
+    String? displayName,
   }) {
     return HouseholdMember(
       householdId: householdId ?? this.householdId,
       userId: userId ?? this.userId,
       role: role ?? this.role,
       joinedAt: joinedAt ?? this.joinedAt,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
     );
   }
 

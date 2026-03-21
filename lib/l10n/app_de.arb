@@ -1,0 +1,460 @@
+{
+  "@@locale": "de",
+
+  "appTitle": "Organizer",
+
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "edit": "Bearbeiten",
+  "save": "Speichern",
+  "retry": "Erneut versuchen",
+  "close": "Schließen",
+  "add": "Hinzufügen",
+  "remove": "Entfernen",
+  "create": "Erstellen",
+  "invite": "Einladen",
+  "accept": "Annehmen",
+  "decline": "Ablehnen",
+  "print": "Drucken",
+  "go": "Los",
+  "signIn": "Anmelden",
+  "signOut": "Abmelden",
+  "signUp": "Registrieren",
+  "saveChanges": "Änderungen speichern",
+  "settings": "Einstellungen",
+  "language": "Sprache",
+  "languageSystem": "Systemsprache",
+  "languageGerman": "Deutsch",
+  "languageEnglish": "English",
+
+  "nameLabel": "Name",
+  "emailLabel": "E-Mail",
+  "passwordLabel": "Passwort",
+  "confirmPasswordLabel": "Passwort bestätigen",
+  "descriptionLabel": "Beschreibung",
+  "descriptionHint": "Optionale Beschreibung",
+  "colorLabel": "Farbe",
+  "titleLabel": "Titel *",
+  "categoryLabel": "Kategorie",
+  "quantityLabel": "Menge",
+  "notesLabel": "Notizen",
+  "notesHint": "Zusätzliche Notizen...",
+  "locationLabel": "Standort",
+  "tagsLabel": "Tags",
+
+  "loginSubtitle": "Bei deinem Konto anmelden",
+  "forgotPassword": "Passwort vergessen?",
+  "noAccount": "Noch kein Konto?",
+  "validationEnterEmail": "Bitte E-Mail-Adresse eingeben.",
+  "validationValidEmail": "Bitte eine gültige E-Mail-Adresse eingeben.",
+  "validationEnterPassword": "Bitte Passwort eingeben.",
+  "loginFailed": "Anmeldung fehlgeschlagen.",
+  "forgotPasswordEmailHint": "Bitte zuerst E-Mail-Adresse eingeben.",
+  "passwordResetSent": "Passwort-Reset-E-Mail gesendet. Bitte prüfe deinen Posteingang.",
+  "failedToSendResetEmail": "Reset-E-Mail konnte nicht gesendet werden.",
+
+  "createAccount": "Konto erstellen",
+  "signUpSubtitle": "Registrieren, um loszulegen",
+  "alreadyHaveAccount": "Bereits ein Konto vorhanden?",
+  "accountCreated": "Konto erfolgreich erstellt!",
+  "registrationFailed": "Registrierung fehlgeschlagen.",
+  "validationEnterNewPassword": "Bitte ein Passwort eingeben.",
+  "validationPasswordLength": "Das Passwort muss mindestens 6 Zeichen lang sein.",
+  "validationConfirmPassword": "Bitte Passwort bestätigen.",
+  "validationPasswordsMatch": "Passwörter stimmen nicht überein.",
+
+  "myHouseholdsTitle": "Meine Haushalte",
+  "invitationsTooltip": "Einladungen",
+  "pendingInvitationsCount": "{count} ausstehende Einladungen",
+  "@pendingInvitationsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noHouseholdsYet": "Noch keine Haushalte",
+  "createOneToGetStarted": "Erstelle einen, um loszulegen",
+  "tapToOpen": "Antippen zum Öffnen",
+  "newHouseholdButton": "Neuer Haushalt",
+
+  "createHouseholdTitle": "Haushalt erstellen",
+  "newHouseholdHeading": "Neuer Haushalt",
+  "householdNameLabel": "Haushaltsname",
+  "householdNameHint": "z. B. Mein Zuhause",
+  "householdCreated": "Haushalt erstellt!",
+  "failedToCreateHousehold": "Haushalt konnte nicht erstellt werden.",
+  "validationEnterName": "Bitte einen Namen eingeben.",
+
+  "householdSettingsTitle": "Haushaltseinstellungen",
+  "noHouseholdSelected": "Kein Haushalt ausgewählt.",
+  "membersSection": "Mitglieder",
+  "inviteMemberSection": "Mitglied einladen",
+  "emailAddressLabel": "E-Mail-Adresse",
+  "pendingInvitationsSection": "Ausstehende Einladungen",
+  "rolePrefix": "Rolle: {role}",
+  "@rolePrefix": {
+    "placeholders": {
+      "role": { "type": "String" }
+    }
+  },
+  "deleteHouseholdButton": "Haushalt löschen",
+  "removeMemberTitle": "Mitglied entfernen",
+  "removeMemberConfirm": "Möchtest du dieses Mitglied ({userId}) wirklich entfernen?",
+  "@removeMemberConfirm": {
+    "placeholders": {
+      "userId": { "type": "String" }
+    }
+  },
+  "memberRemoved": "Mitglied entfernt.",
+  "failedToRemoveMember": "Mitglied konnte nicht entfernt werden.",
+  "deleteHouseholdTitle": "Haushalt löschen",
+  "deleteHouseholdConfirm": "Möchtest du diesen Haushalt wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden und alle Daten gehen verloren.",
+  "householdNameUpdated": "Haushaltsname aktualisiert.",
+  "failedToUpdateName": "Name konnte nicht aktualisiert werden.",
+  "failedToDeleteHousehold": "Haushalt konnte nicht gelöscht werden.",
+  "validationValidEmailAddress": "Bitte eine gültige E-Mail-Adresse eingeben.",
+  "invitationSent": "Einladung gesendet!",
+  "failedToSendInvitation": "Einladung konnte nicht gesendet werden.",
+
+  "invitationsTitle": "Einladungen",
+  "noPendingInvitations": "Keine ausstehenden Einladungen",
+  "householdLabel": "Haushalt: {id}",
+  "@householdLabel": {
+    "placeholders": {
+      "id": { "type": "String" }
+    }
+  },
+  "invitedBy": "Eingeladen von: {user}",
+  "@invitedBy": {
+    "placeholders": {
+      "user": { "type": "String" }
+    }
+  },
+  "invitationAccepted": "Einladung angenommen!",
+  "failedToAcceptInvitation": "Einladung konnte nicht angenommen werden.",
+  "invitationDeclined": "Einladung abgelehnt.",
+  "failedToDeclineInvitation": "Einladung konnte nicht abgelehnt werden.",
+
+  "noHouseholdSelectedHome": "Kein Haushalt ausgewählt.",
+  "selectHousehold": "Haushalt auswählen",
+  "backToHouseholdsTooltip": "Zurück zu den Haushalten",
+  "householdSettingsTooltip": "Haushaltseinstellungen",
+  "navOverview": "Übersicht",
+  "navScan": "Scannen",
+  "navRemoved": "Entnommen",
+  "searchBarHint": "Gegenstände, Kisten, Schränke suchen...",
+  "summarySection": "Zusammenfassung",
+  "recentItemsSection": "Zuletzt hinzugefügt",
+  "recentItemsEmpty": "Noch keine Gegenstände vorhanden",
+  "showAll": "Alle anzeigen",
+  "itemQuantityShort": "{count}×",
+  "@itemQuantityShort": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "noRemovedItems": "Keine entnommenen Gegenstände",
+  "noRemovedItemsSubtitle": "Temporär entnommene Gegenstände erscheinen hier.",
+
+  "cabinetsTitle": "Schränke",
+  "failedToLoadCabinets": "Schränke konnten nicht geladen werden.",
+  "noCabinetsYet": "Noch keine Schränke",
+  "noCabinetsSubtitle": "Erstelle deinen ersten Schrank, um loszulegen.",
+  "editCabinet": "Schrank bearbeiten",
+  "newCabinet": "Neuer Schrank",
+  "cabinetTitleHint": "z. B. Küchenschrank",
+  "locationHint": "z. B. Küche, Wohnzimmer",
+  "cabinetUpdated": "Schrank aktualisiert.",
+  "cabinetCreated": "Schrank erstellt.",
+  "failedToUpdateCabinet": "Schrank konnte nicht aktualisiert werden.",
+  "failedToCreateCabinet": "Schrank konnte nicht erstellt werden.",
+  "failedToLoadCabinet": "Schrank konnte nicht geladen werden.",
+  "createCabinet": "Schrank erstellen",
+  "cabinetFallbackTitle": "Schrank",
+  "deleteCabinet": "Schrank löschen",
+  "deleteCabinetConfirm": "Enthält {boxes} Kiste(n) und {items} Gegenstand/Gegenstände.",
+  "@deleteCabinetConfirm": {
+    "placeholders": {
+      "boxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "deleteCabinetEmpty": "Dieser Schrank ist leer.",
+  "deleteAlsoContents": "Inhalt auch löschen",
+  "deleteKeepContents": "Inhalt behalten",
+  "cabinetDeleted": "Schrank gelöscht.",
+  "failedToDeleteCabinet": "Schrank konnte nicht gelöscht werden.",
+  "failedToLoadCabinetDetails": "Schrankdetails konnten nicht geladen werden.",
+  "addBox": "Kiste hinzufügen",
+  "cabinetNumber": "Schrank #{number}",
+  "@cabinetNumber": {
+    "placeholders": {
+      "number": { "type": "String" }
+    }
+  },
+  "boxesCount": "Kisten ({count})",
+  "@boxesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noBoxesInCabinet": "Keine Kisten in diesem Schrank.",
+  "noLooseItemsInCabinet": "Keine losen Gegenstände in diesem Schrank.",
+
+  "boxesTitle": "Kisten",
+  "failedToLoadBoxes": "Kisten konnten nicht geladen werden.",
+  "noBoxesYet": "Noch keine Kisten",
+  "noBoxesSubtitle": "Erstelle deine erste Kiste, um Gegenstände zu organisieren.",
+  "createBox": "Kiste erstellen",
+  "editBox": "Kiste bearbeiten",
+  "newBox": "Neue Kiste",
+  "boxTitleHint": "z. B. Elektronik-Kiste",
+  "boxCategoryHint": "z. B. Elektronik, Werkzeug",
+  "cabinetOptionalLabel": "Schrank (optional)",
+  "noCabinet": "Kein Schrank",
+  "parentBoxOptionalLabel": "Übergeordnete Kiste (optional)",
+  "noParentBox": "Keine übergeordnete Kiste",
+  "boxUpdated": "Kiste aktualisiert.",
+  "boxCreated": "Kiste erstellt.",
+  "failedToUpdateBox": "Kiste konnte nicht aktualisiert werden.",
+  "failedToCreateBox": "Kiste konnte nicht erstellt werden.",
+  "failedToLoadFormData": "Formulardaten konnten nicht geladen werden.",
+  "validationEnterTitle": "Bitte einen Titel eingeben.",
+  "boxFallbackTitle": "Kiste",
+  "dataMatrixCode": "Data-Matrix-Code",
+  "showPrintCode": "Code anzeigen / drucken",
+  "addSubBox": "Unterkiste hinzufügen",
+  "addItem": "Gegenstand hinzufügen",
+  "deleteBox": "Kiste löschen",
+  "deleteBoxConfirm": "Enthält {subBoxes} Unterkiste(n) und {items} Gegenstand/Gegenstände.",
+  "@deleteBoxConfirm": {
+    "placeholders": {
+      "subBoxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "deleteBoxEmpty": "Diese Kiste ist leer.",
+  "boxDeleted": "Kiste gelöscht.",
+  "failedToDeleteBox": "Kiste konnte nicht gelöscht werden.",
+  "failedToLoadBoxDetails": "Kistendetails konnten nicht geladen werden.",
+  "boxNumber": "Kiste #{number}",
+  "@boxNumber": {
+    "placeholders": {
+      "number": { "type": "String" }
+    }
+  },
+  "subBoxesCount": "Unterkisten ({count})",
+  "@subBoxesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "itemsCount": "Gegenstände ({count})",
+  "@itemsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noSubBoxes": "Keine Unterkisten.",
+  "noItemsInBox": "Keine Gegenstände in dieser Kiste.",
+
+  "itemsTitle": "Gegenstände",
+  "goToItemNumberTooltip": "Zu Gegenstand # gehen",
+  "goToItemNumberTitle": "Zu Gegenstand # gehen",
+  "itemNumberHint": "Gegenstandsnummer",
+  "searchItemsHint": "Gegenstände suchen...",
+  "filterAll": "Alle",
+  "failedToLoadItems": "Gegenstände konnten nicht geladen werden.",
+  "noItemsYet": "Noch keine Gegenstände",
+  "noItemsSubtitle": "Füge deinen ersten Gegenstand hinzu, um mit der Verwaltung zu beginnen.",
+  "addItemAction": "Gegenstand hinzufügen",
+  "noMatches": "Keine Treffer",
+  "noMatchesSubtitle": "Versuche eine andere Suche oder Filter.",
+  "itemNotFound": "Gegenstand #{number} nicht gefunden.",
+  "@itemNotFound": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "editItem": "Gegenstand bearbeiten",
+  "newItem": "Neuer Gegenstand",
+  "itemTitleHint": "z. B. USB-Kabel",
+  "noCategoryOption": "Keine Kategorie",
+  "validationQuantityMin": "Muss mindestens 1 sein.",
+  "scanProductCode": "Produktcode scannen",
+  "productBarcode": "Produktbarcode (EAN, QR, …)",
+  "boxOptionalLabel": "Kiste (optional)",
+  "noBoxOption": "Keine Kiste",
+  "purchaseInformation": "Kaufinformationen",
+  "purchaseDatePicker": "Kaufdatum",
+  "priceLabel": "Preis",
+  "currencyLabel": "Währung",
+  "warrantyUntilPicker": "Garantie bis",
+  "createItem": "Gegenstand erstellen",
+  "itemUpdated": "Gegenstand aktualisiert.",
+  "itemCreated": "Gegenstand erstellt.",
+  "failedToUpdateItem": "Gegenstand konnte nicht aktualisiert werden.",
+  "failedToCreateItem": "Gegenstand konnte nicht erstellt werden.",
+  "barcodeScanSheetTitle": "Produktcode scannen",
+  "itemFallbackTitle": "Gegenstand",
+  "removeItem": "Gegenstand entfernen",
+  "deleteItem": "Gegenstand löschen",
+  "deleteItemConfirm": "Möchtest du diesen Gegenstand wirklich löschen?",
+  "itemDeleted": "Gegenstand gelöscht.",
+  "failedToDeleteItem": "Gegenstand konnte nicht gelöscht werden.",
+  "failedToLoadItemDetails": "Details konnten nicht geladen werden.",
+  "itemNumber": "Gegenstand #{number}",
+  "@itemNumber": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "quantityDetailLabel": "Menge",
+  "quantityAvailableOf": "{available} / {total} verfügbar",
+  "@quantityAvailableOf": {
+    "placeholders": {
+      "available": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "addQuantityTitle": "Menge hinzufügen",
+  "addQuantityHint": "Wie viele möchtest du hinzufügen?",
+  "addQuantitySuccess": "{count} hinzugefügt.",
+  "@addQuantitySuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "colorDetailLabel": "Farbe",
+  "purchaseDateLabel": "Kaufdatum",
+  "purchasePriceLabel": "Kaufpreis",
+  "warrantyUntilLabel": "Garantie bis",
+
+  "removeItemTitle": "Gegenstand entfernen",
+  "noneAvailableAlreadyRemoved": "Keines verfügbar – bereits alles entfernt.",
+  "quantityAvailable": "Anzahl ({count} verfügbar)",
+  "@quantityAvailable": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removeTemporary": "Temporär",
+  "removePermanent": "Dauerhaft",
+  "temporarilyRemoved": "Gegenstand temporär entfernt.",
+  "permanentlyRemoved": "Gegenstand dauerhaft entfernt.",
+  "errorRemoving": "Fehler beim Entfernen.",
+
+  "activeRemovalsTitle": "Aktive Entnahmen",
+  "failedToLoadRemovals": "Entnahmen konnten nicht geladen werden.",
+  "noActiveRemovals": "Keine aktiven Entnahmen",
+  "noActiveRemovalsSubtitle": "Temporär entnommene Gegenstände erscheinen hier.",
+  "removalTypeTemporary": "Temporär",
+  "removalTypePermanent": "Dauerhaft",
+  "quantityOut": "Entnommene Menge: {count}",
+  "@quantityOut": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "reasonPrefix": "Grund: {reason}",
+  "@reasonPrefix": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  },
+  "returnButton": "Zurückgeben",
+
+  "returnItemTitle": "Gegenstand zurückgeben",
+  "currentlyOut": "Aktuell entnommen: {count}",
+  "@currentlyOut": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quantityToReturn": "Rückgabemenge: {count}",
+  "@quantityToReturn": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnedCount": "{count} Gegenstände zurückgegeben.",
+  "@returnedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "failedToReturnItem": "Gegenstand konnte nicht zurückgegeben werden.",
+
+  "scanCode": "Code scannen",
+  "scanTorch": "Taschenlampe",
+  "scanFlip": "Kamera wechseln",
+  "noHouseholdSelectedError": "Kein Haushalt ausgewählt.",
+  "noItemFoundForCode": "Kein Gegenstand mit diesem Code gefunden.",
+  "entityNotFound": "Eintrag im aktuellen Haushalt nicht gefunden.",
+  "failedToLookUpCode": "Code konnte nicht aufgelöst werden.",
+
+  "categoriesAndTagsTitle": "Kategorien & Tags",
+  "tabItemCategories": "Gegenstandskategorien",
+  "tabBoxCategories": "Kistenkategorien",
+  "tabCabinetCategories": "Schrankkategorien",
+  "tabTags": "Tags",
+  "newTagHint": "Neuer Tag…",
+  "newCategoryHint": "Neue Kategorie…",
+  "noEntriesYet": "Noch keine Einträge.\nOben hinzufügen.",
+  "couldNotAdd": "Konnte nicht hinzugefügt werden: {error}",
+  "@couldNotAdd": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "couldNotDelete": "Konnte nicht gelöscht werden: {error}",
+  "@couldNotDelete": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "deleteTooltip": "Löschen",
+  "multipleItemsForCode": "Mehrere Gegenstände für diesen Code",
+  "correctQuantity": "Anzahl korrigieren",
+  "labelAvailable": "Verfügbar",
+  "labelTotal": "Gesamt",
+  "quantityCorrected": "Anzahl korrigiert",
+
+  "tabAll": "Alle",
+  "removeBoxTitle": "Kiste entnehmen",
+  "reasonOptionalHint": "Grund (optional)",
+  "boxTakenOut": "Kiste entnommen.",
+  "failedToRemoveBox": "Kiste konnte nicht entnommen werden.",
+  "returnBoxTitle": "Kiste zurückstellen",
+  "returnBox": "Zurückstellen",
+  "boxReturnedSuccess": "Kiste zurückgestellt.",
+  "failedToReturnBox": "Kiste konnte nicht zurückgestellt werden.",
+  "boxIsOut": "Entnommen",
+  "noRemovedBoxes": "Keine entnommenen Kisten",
+  "noRemovedBoxesSubtitle": "Entnommene Kisten erscheinen hier.",
+
+  "revokeInvitation": "Einladung zurückziehen",
+  "revokeInvitationConfirm": "Einladung an {email} wirklich zurückziehen?",
+  "@revokeInvitationConfirm": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "invitationRevoked": "Einladung zurückgezogen.",
+  "failedToRevokeInvitation": "Einladung konnte nicht zurückgezogen werden.",
+
+  "leaveHousehold": "Haushalt verlassen",
+  "leaveHouseholdConfirm": "Möchtest du diesen Haushalt wirklich verlassen?",
+  "leftHousehold": "Haushalt verlassen.",
+  "failedToLeaveHousehold": "Haushalt konnte nicht verlassen werden.",
+
+  "signOutConfirmTitle": "Wirklich abmelden?",
+  "signOutConfirmContent": "Du wirst von deinem Konto abgemeldet.",
+
+  "cannotInviteYourself": "Du kannst dich nicht selbst einladen.",
+
+  "deleteCategoryTitle": "Kategorie löschen",
+  "deleteCategoryConfirm": "\"{name}\" wirklich löschen? Die Kategorie wird auch von allen Schränken, Kisten und Gegenständen entfernt.",
+  "@deleteCategoryConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  }
+}

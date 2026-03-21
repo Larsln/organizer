@@ -12,11 +12,13 @@ import '../models/item_photo.dart';
 class PhotoGallery extends StatefulWidget {
   final String itemId;
   final String householdId;
+  final bool readOnly;
 
   const PhotoGallery({
     super.key,
     required this.itemId,
     required this.householdId,
+    this.readOnly = false,
   });
 
   @override
@@ -182,58 +184,64 @@ class _PhotoGalleryState extends State<PhotoGallery> {
       );
     }
 
+    if (_photos.isEmpty && widget.readOnly) {
+      return const SizedBox.shrink();
+    }
+
     return SizedBox(
       height: 120,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         children: [
-          // Add photo button
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _isUploading
-                ? Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : InkWell(
-                    onTap: _showAddPhotoSheet,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
+          // Add photo button (edit mode only)
+          if (!widget.readOnly)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _isUploading
+                  ? Container(
                       width: 100,
                       height: 100,
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outline,
-                          style: BorderStyle.solid,
+                      ),
+                      child: const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : InkWell(
+                      onTap: _showAddPhotoSheet,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outline,
+                            style: BorderStyle.solid,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.add_a_photo,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Foto hinzufügen',
+                              style: Theme.of(context).textTheme.labelSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_a_photo,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Add Photo',
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
-                      ),
                     ),
-                  ),
-          ),
+            ),
 
           // Photo thumbnails
           for (final photo in _photos)
@@ -241,7 +249,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
                 onTap: () => _showFullScreen(photo),
-                onLongPress: () => _deletePhoto(photo),
+                onLongPress: widget.readOnly ? null : () => _deletePhoto(photo),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Stack(
@@ -261,26 +269,27 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                           ),
                         ),
                       ),
-                      // Delete button overlay
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => _deletePhoto(photo),
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 14,
-                              color: Colors.white,
+                      // Delete button overlay (edit mode only)
+                      if (!widget.readOnly)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => _deletePhoto(photo),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.close,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

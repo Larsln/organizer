@@ -48,11 +48,11 @@ class QrCodeData {
     return QrCodeData(type: type, number: parts[2]);
   }
 
-  static QrCodeData cabinet(int containerNumber) =>
-      QrCodeData(type: QrEntityType.cabinet, number: containerNumber.toString());
+  static QrCodeData cabinet(String containerNumber) =>
+      QrCodeData(type: QrEntityType.cabinet, number: containerNumber);
 
-  static QrCodeData box(int containerNumber) =>
-      QrCodeData(type: QrEntityType.box, number: containerNumber.toString());
+  static QrCodeData box(String containerNumber) =>
+      QrCodeData(type: QrEntityType.box, number: containerNumber);
 
   static QrCodeData item(String itemNumber) =>
       QrCodeData(type: QrEntityType.item, number: itemNumber);

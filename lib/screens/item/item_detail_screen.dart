@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
 import '../../services/item_service.dart';
-import '../../widgets/location_breadcrumb.dart';
-import '../../widgets/photo_gallery.dart';
+import '../../services/removal_service.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
 import '../removal/removal_dialog.dart';
+import 'correct_quantity_dialog.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -22,7 +25,9 @@ class ItemDetailScreen extends StatefulWidget {
 
 class _ItemDetailScreenState extends State<ItemDetailScreen> {
   final _itemService = ItemService();
+  final _removalService = RemovalService();
   Item? _item;
+  int _quantityOut = 0;
   bool _isLoading = true;
   String? _error;
 
@@ -39,17 +44,21 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     });
 
     try {
-      final item = await _itemService.getItem(widget.itemId);
+      final results = await Future.wait([
+        _itemService.getItem(widget.itemId),
+        _removalService.getQuantityOut(widget.itemId),
+      ]);
       if (mounted) {
         setState(() {
-          _item = item;
+          _item = results[0] as Item;
+          _quantityOut = results[1] as int;
           _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load item details.';
+          _error = AppLocalizations.of(context)!.failedToLoadItemDetails;
           _isLoading = false;
         });
       }
@@ -57,20 +66,21 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   }
 
   Future<void> _deleteItem() async {
+    final l = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Item'),
-        content: const Text('Are you sure you want to delete this item?'),
+        title: Text(l.deleteItem),
+        content: Text(l.deleteItemConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(l.delete),
           ),
         ],
       ),
@@ -81,15 +91,14 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     try {
       await _itemService.deleteItem(widget.itemId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Item deleted.')),
-        );
         context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to delete item.')),
+          SnackBar(
+              content:
+                  Text(AppLocalizations.of(context)!.failedToDeleteItem)),
         );
       }
     }
@@ -117,11 +126,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: Text(AppLocalizations.of(context)!.close),
           ),
           FilledButton.icon(
-            onPressed: () => QrPrintPage.printSingle(
-                data: data, title: _item!.title),
+            onPressed: () =>
+                QrPrintPage.printSingle(data: data, title: _item!.title),
             icon: const Icon(Icons.print, size: 18),
             label: const Text('Print'),
           ),
@@ -141,33 +150,114 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     );
   }
 
+  void _showCorrectQuantityDialog() {
+    if (_item == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => CorrectQuantityDialog(
+        item: _item!,
+        onSaved: _loadItem,
+      ),
+    );
+  }
+
+  void _showAddQuantityDialog() {
+    if (_item == null) return;
+    final l = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.addQuantityTitle),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: l.addQuantityHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final count = int.tryParse(controller.text);
+              if (count == null || count <= 0) return;
+              Navigator.of(ctx).pop();
+              try {
+                await _itemService.updateItem(
+                  widget.itemId,
+                  {'quantity': _item!.quantity + count},
+                );
+                if (mounted) {
+                  _loadItem();
+                }
+              } catch (_) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('Fehler beim Hinzufügen.')),
+                  );
+                }
+              }
+            },
+            child: Text(l.add),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _availabilityColor(ThemeData theme) {
+    final item = _item;
+    if (item == null || item.quantity == 0) return theme.colorScheme.primary;
+    if (_quantityOut >= item.quantity) return theme.colorScheme.error;
+    if (_quantityOut > 0) return Colors.orange.shade700;
+    return Colors.green.shade700;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final item = _item;
+    final theme = Theme.of(context);
+    final accentColor = _availabilityColor(theme);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(_item?.title ?? 'Item'),
+        title: Text(item?.title ?? l.itemFallbackTitle),
+        backgroundColor: item != null ? accentColor.withAlpha(30) : null,
         actions: [
-          if (_item != null) ...[
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit',
-              onPressed: () async {
-                await context.push('/items/${widget.itemId}/edit');
-                _loadItem();
-              },
-            ),
+          if (item != null)
             PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'remove') _showRemovalDialog();
+              onSelected: (value) async {
+                if (value == 'edit') {
+                  await context.push('/items/${widget.itemId}/edit');
+                  _loadItem();
+                }
+                if (value == 'correct') _showCorrectQuantityDialog();
                 if (value == 'code') _showCodeDialog();
                 if (value == 'delete') _deleteItem();
               },
               itemBuilder: (ctx) => [
-                const PopupMenuItem(
-                  value: 'remove',
+                PopupMenuItem(
+                  value: 'edit',
                   child: ListTile(
-                    leading: Icon(Icons.output),
-                    title: Text('Remove Item'),
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(l.edit),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'correct',
+                  child: ListTile(
+                    leading: const Icon(Icons.tune),
+                    title: Text(l.correctQuantity),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -175,28 +265,59 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   value: 'code',
                   child: ListTile(
                     leading: Icon(Icons.qr_code_2),
-                    title: Text('Show / Print Code'),
+                    title: Text('Code anzeigen / drucken'),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading: Icon(Icons.delete_outline, color: Colors.red),
-                    title: Text('Delete', style: TextStyle(color: Colors.red)),
+                    leading:
+                        const Icon(Icons.delete_outline, color: Colors.red),
+                    title: Text(l.deleteItem,
+                        style: const TextStyle(color: Colors.red)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
               ],
             ),
-          ],
         ],
       ),
-      body: _buildBody(),
+      bottomNavigationBar: item == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _showAddQuantityDialog,
+                        icon: const Icon(Icons.add),
+                        label: Text(l.add),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: _showRemovalDialog,
+                        icon: const Icon(Icons.output),
+                        label: Text(l.removeItem),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      body: _buildBody(accentColor),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(Color accentColor) {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -206,9 +327,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(_error!,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _loadItem, child: const Text('Retry')),
+            FilledButton(onPressed: _loadItem, child: Text(l.retry)),
           ],
         ),
       );
@@ -218,188 +341,261 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final theme = Theme.of(context);
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    final available = item.quantity - _quantityOut;
 
     return RefreshIndicator(
       onRefresh: _loadItem,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.zero,
         children: [
-          // Location breadcrumb
-          LocationBreadcrumb(
-            item: item,
-            onCabinetTap: (cabinetId) => context.push('/cabinets/$cabinetId'),
-            onBoxTap: (boxId) => context.push('/boxes/$boxId'),
-            onHouseholdTap: () => context.go('/home'),
+          // Photo header
+          _PhotoHeader(
+            itemId: item.id,
+            householdId: household?.id,
+            accentColor: accentColor,
           ),
-          const SizedBox(height: 16),
 
-          // Photos
-          if (household != null) ...[
-            PhotoGallery(
-              itemId: item.id,
-              householdId: household.id,
-            ),
-            const SizedBox(height: 16),
-          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Info card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Title + item number
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                style: theme.textTheme.headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '#${item.itemNumber}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color:
+                                      theme.colorScheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
 
-          // Info card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                        // Categories
+                        if (item.tags.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: item.tags
+                                .map((cat) => Chip(
+                                      label: Text(cat),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
+                                    ))
+                                .toList(),
+                          ),
+                        ],
+
+                        // Description
+                        if (item.description != null &&
+                            item.description!.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(item.description!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              )),
+                        ],
+
+                        const Divider(height: 24),
+
+                        // Quantity row — available / total
+                        Row(
+                          children: [
+                            Icon(Icons.inventory_2_outlined,
+                                size: 18, color: accentColor),
+                            const SizedBox(width: 8),
+                            Text(
+                              l.quantityDetailLabel,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              l.quantityAvailableOf(available, item.quantity),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Item #${item.itemNumber}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-
-                  if (item.category != null) ...[
-                    const SizedBox(height: 12),
-                    Chip(label: Text(item.category!)),
-                  ],
-
-                  if (item.description != null) ...[
-                    const SizedBox(height: 12),
-                    Text(item.description!, style: theme.textTheme.bodyMedium),
-                  ],
-
-                  const SizedBox(height: 12),
-                  _DetailRow(label: 'Quantity', value: item.quantity.toString()),
-
-                  if (item.color != null)
-                    _DetailRow(label: 'Color', value: item.color!),
-
-                  if (item.purchaseDate != null)
-                    _DetailRow(
-                      label: 'Purchase Date',
-                      value: _formatDate(item.purchaseDate!),
-                    ),
-
-                  if (item.purchasePrice != null) ...[
-                    _DetailRow(
-                      label: 'Purchase Price',
-                      value:
-                          '${item.purchasePrice!.toStringAsFixed(2)} ${item.purchaseCurrency ?? ''}',
-                    ),
-                  ],
-
-                  if (item.warrantyUntil != null)
-                    _DetailRow(
-                      label: 'Warranty Until',
-                      value: _formatDate(item.warrantyUntil!),
-                    ),
-
-                  if (item.notes != null && item.notes!.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text('Notes', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(item.notes!, style: theme.textTheme.bodyMedium),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-
-          // Tags
-          if (item.tags.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Tags', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: item.tags.map((tag) {
-                        return Chip(
-                          label: Text(tag),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-
-          // Quick actions
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _showRemovalDialog,
-                  icon: const Icon(Icons.output),
-                  label: const Text('Remove'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await context.push('/items/${widget.itemId}/edit');
-                    _loadItem();
-                  },
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
         ],
       ),
     );
   }
-
-  String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-  }
 }
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
+/// Full-width swipeable photo header. Shows first photo large; falls back to
+/// a colored placeholder icon when the item has no photos.
+class _PhotoHeader extends StatefulWidget {
+  final String itemId;
+  final String? householdId;
+  final Color accentColor;
 
-  const _DetailRow({required this.label, required this.value});
+  const _PhotoHeader({
+    required this.itemId,
+    required this.householdId,
+    required this.accentColor,
+  });
+
+  @override
+  State<_PhotoHeader> createState() => _PhotoHeaderState();
+}
+
+class _PhotoHeaderState extends State<_PhotoHeader> {
+  final _supabase = Supabase.instance.client;
+  List<String> _urls = [];
+  bool _loaded = false;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await _supabase
+          .from('item_photos')
+          .select('storage_path')
+          .eq('item_id', widget.itemId)
+          .order('created_at');
+      final urls = (rows as List)
+          .map((r) => _supabase.storage
+              .from('item-photos')
+              .getPublicUrl(r['storage_path'] as String))
+          .toList();
+      if (mounted) setState(() { _urls = urls; _loaded = true; });
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    const height = 240.0;
+
+    if (!_loaded) {
+      return SizedBox(
+        height: height,
+        child: ColoredBox(
+          color: widget.accentColor.withAlpha(25),
+          child: const Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
+    if (_urls.isEmpty) {
+      return Container(
+        height: height,
+        color: widget.accentColor.withAlpha(25),
+        child: Center(
+          child: Icon(
+            Icons.inventory_2_outlined,
+            size: 72,
+            color: widget.accentColor.withAlpha(100),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
+          PageView.builder(
+            itemCount: _urls.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) => Image.network(
+              _urls[i],
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, e) => Container(
+                color: widget.accentColor.withAlpha(25),
+                child: const Icon(Icons.broken_image, size: 48),
               ),
             ),
           ),
-          Expanded(
-            child: Text(value, style: theme.textTheme.bodyMedium),
+          // Bottom gradient for dot indicators
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              height: 60,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withAlpha(90),
+                  ],
+                ),
+              ),
+            ),
           ),
+          // Page dots
+          if (_urls.length > 1)
+            Positioned(
+              bottom: 10,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  _urls.length,
+                  (i) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: _page == i ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: _page == i
+                          ? Colors.white
+                          : Colors.white.withAlpha(120),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

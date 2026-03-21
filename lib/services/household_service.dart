@@ -10,6 +10,7 @@ class HouseholdService {
   String? get currentUserId => _client.auth.currentUser?.id;
 
   String? get _userEmail => _client.auth.currentUser?.email;
+  String? get currentUserEmail => _client.auth.currentUser?.email;
 
   /// Creates a new household. A database trigger automatically adds the
   /// creator as an admin member.
@@ -47,11 +48,48 @@ class HouseholdService {
   }
 
   Future<List<HouseholdMember>> getMembers(String householdId) async {
-    final data = await _client
+    // Fetch basic member rows.
+    final memberRows = await _client
         .from('household_members')
         .select()
         .eq('household_id', householdId);
-    return (data as List).map((e) => HouseholdMember.fromJson(e)).toList();
+    final members = (memberRows as List)
+        .map((e) => HouseholdMember.fromJson(e))
+        .toList();
+
+    // Enrich with emails via SECURITY DEFINER RPC.
+    try {
+      final emailRows = await _client.rpc(
+        'get_household_member_emails',
+        params: {'p_household_id': householdId},
+      );
+      final enrichMap = {
+        for (final r in (emailRows as List))
+          r['user_id'] as String: r,
+      };
+      return members.map((m) {
+        final r = enrichMap[m.userId];
+        return m.copyWith(
+          email: r?['email'] as String?,
+          displayName: r?['display_name'] as String?,
+        );
+      }).toList();
+    } catch (_) {
+      return members;
+    }
+  }
+
+  Future<void> leaveHousehold(String householdId) async {
+    await _client.rpc('leave_household', params: {
+      'p_household_id': householdId,
+    });
+  }
+
+  Future<void> revokeInvitation(String invitationId) async {
+    await _client
+        .from('household_invitations')
+        .delete()
+        .eq('id', invitationId);
   }
 
   Future<void> removeMember(String householdId, String userId) async {
@@ -86,6 +124,7 @@ class HouseholdService {
         .from('household_invitations')
         .select()
         .eq('household_id', householdId)
+        .eq('status', 'pending')
         .order('created_at', ascending: false);
     return (data as List)
         .map((e) => HouseholdInvitation.fromJson(e))
@@ -106,25 +145,11 @@ class HouseholdService {
         .toList();
   }
 
-  /// Accepts an invitation: updates its status and inserts the user as a
-  /// household member.
+  /// Accepts an invitation via a security-definer RPC that atomically
+  /// updates the invitation status and inserts the household member.
   Future<void> acceptInvitation(String invitationId) async {
-    final invData = await _client
-        .from('household_invitations')
-        .update({
-          'status': 'accepted',
-          'responded_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('id', invitationId)
-        .select()
-        .single();
-
-    final invitation = HouseholdInvitation.fromJson(invData);
-
-    await _client.from('household_members').insert({
-      'household_id': invitation.householdId,
-      'user_id': _userId,
-      'role': invitation.role.name,
+    await _client.rpc('accept_invitation', params: {
+      'p_invitation_id': invitationId,
     });
   }
 

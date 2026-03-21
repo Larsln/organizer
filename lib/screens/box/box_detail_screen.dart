@@ -3,14 +3,19 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/box.dart';
+import '../../models/box_removal.dart';
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
+import '../../screens/removal/box_removal_dialog.dart';
+import '../../screens/removal/box_return_dialog.dart';
+import '../../services/box_removal_service.dart';
 import '../../services/box_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
-import '../../widgets/location_breadcrumb.dart';
+import '../../widgets/expandable_fab.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class BoxDetailScreen extends StatefulWidget {
   final String boxId;
@@ -24,10 +29,12 @@ class BoxDetailScreen extends StatefulWidget {
 class _BoxDetailScreenState extends State<BoxDetailScreen> {
   final _boxService = BoxService();
   final _itemService = ItemService();
+  final _boxRemovalService = BoxRemovalService();
 
   ItemBox? _box;
   List<ItemBox> _childBoxes = [];
   List<Item> _items = [];
+  BoxRemoval? _activeRemoval;
   bool _isLoading = true;
   String? _error;
 
@@ -51,23 +58,47 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
       final box = await _boxService.getBox(widget.boxId);
       final childBoxes = await _boxService.getChildBoxes(widget.boxId);
       final items = await _itemService.getItems(household.id, boxId: widget.boxId);
+      final activeRemoval = await _boxRemovalService.getActiveRemovalForBox(widget.boxId);
 
       if (mounted) {
         setState(() {
           _box = box;
           _childBoxes = childBoxes;
           _items = items;
+          _activeRemoval = activeRemoval;
           _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load box details.';
+          _error = AppLocalizations.of(context)!.failedToLoadBoxDetails;
           _isLoading = false;
         });
       }
     }
+  }
+
+  void _showBoxRemovalDialog() {
+    if (_box == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => BoxRemovalDialog(
+        box: _box!,
+        onCompleted: _loadData,
+      ),
+    );
+  }
+
+  void _showBoxReturnDialog() {
+    if (_activeRemoval == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => BoxReturnDialog(
+        removal: _activeRemoval!,
+        onCompleted: _loadData,
+      ),
+    );
   }
 
   void _showCodeDialog() {
@@ -76,7 +107,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Data Matrix Code'),
+        title: Text(AppLocalizations.of(context)!.dataMatrixCode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -92,56 +123,180 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: Text(AppLocalizations.of(context)!.close),
           ),
           FilledButton.icon(
             onPressed: () =>
                 QrPrintPage.printSingle(data: data, title: _box!.title),
             icon: const Icon(Icons.print, size: 18),
-            label: const Text('Print'),
+            label: Text(AppLocalizations.of(context)!.print),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _deleteBox() async {
-    final confirmed = await showDialog<bool>(
+  void _showBoxCardMenu(ItemBox childBox) {
+    final l = AppLocalizations.of(context)!;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.edit),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await context.push('/boxes/${childBox.id}/edit');
+                _loadData();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _deleteChildBox(childBox);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteChildBox(ItemBox childBox) async {
+    final l = AppLocalizations.of(context)!;
+    final household =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    if (household == null) return;
+    final grandchildren = await _boxService.getChildBoxes(childBox.id);
+    final items = await _itemService.getItems(household.id, boxId: childBox.id);
+    if (!mounted) return;
+
+    final hasContent = grandchildren.isNotEmpty || items.isNotEmpty;
+    final deleteContents = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Box'),
-        content: const Text(
-          'Are you sure you want to delete this box? '
-          'Items inside will be unassigned.',
-        ),
+        title: Text(l.deleteBox),
+        content: Text(hasContent
+            ? l.deleteBoxConfirm(grandchildren.length, items.length)
+            : l.deleteBoxEmpty),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
+          if (hasContent) ...[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.deleteKeepContents),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.deleteAlsoContents),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.delete),
+            ),
         ],
       ),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (deleteContents == null || !mounted) return;
 
     try {
-      await _boxService.deleteBox(widget.boxId);
+      if (deleteContents) {
+        await _itemService.deleteItemsByBox(childBox.id);
+        for (final g in grandchildren) {
+          await _itemService.deleteItemsByBox(g.id);
+        }
+        await _boxService.deleteChildBoxes(childBox.id);
+      } else {
+        await _boxService.unassignChildBoxes(childBox.id);
+        await _itemService.unassignItemsFromBox(childBox.id);
+      }
+      await _boxService.deleteBox(childBox.id);
+      if (mounted) {
+        _loadData();
+      }
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Box deleted.')),
+          SnackBar(content: Text(l.failedToDeleteBox)),
         );
+      }
+    }
+  }
+
+  // Returns: null = cancel, true = delete contents, false = keep contents
+  Future<bool?> _showDeleteBoxDialog() {
+    final l = AppLocalizations.of(context)!;
+    final hasContent = _childBoxes.isNotEmpty || _items.isNotEmpty;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deleteBox),
+        content: Text(hasContent
+            ? l.deleteBoxConfirm(_childBoxes.length, _items.length)
+            : l.deleteBoxEmpty),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
+          ),
+          if (hasContent) ...[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.deleteKeepContents),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.deleteAlsoContents),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.delete),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteBox() async {
+    final deleteContents = await _showDeleteBoxDialog();
+    if (deleteContents == null || !mounted) return;
+
+    try {
+      if (deleteContents) {
+        // Delete items in this box and in each child box, then child boxes
+        await _itemService.deleteItemsByBox(widget.boxId);
+        for (final child in _childBoxes) {
+          await _itemService.deleteItemsByBox(child.id);
+        }
+        await _boxService.deleteChildBoxes(widget.boxId);
+      } else {
+        // Unassign: detach child boxes and items, keep them in the household
+        await _boxService.unassignChildBoxes(widget.boxId);
+        await _itemService.unassignItemsFromBox(widget.boxId);
+      }
+      await _boxService.deleteBox(widget.boxId);
+      if (mounted) {
         context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to delete box.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.failedToDeleteBox)),
         );
       }
     }
@@ -159,9 +314,10 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_box?.title ?? 'Box'),
+        title: Text(_box?.title ?? l.boxFallbackTitle),
         actions: [
           if (_box != null)
             PopupMenuButton<String>(
@@ -172,30 +328,50 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                       .then((_) => _loadData());
                 }
                 if (value == 'code') _showCodeDialog();
+                if (value == 'remove') _showBoxRemovalDialog();
+                if (value == 'return') _showBoxReturnDialog();
                 if (value == 'delete') _deleteBox();
               },
               itemBuilder: (ctx) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'edit',
                   child: ListTile(
-                    leading: Icon(Icons.edit_outlined),
-                    title: Text('Edit'),
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(l.edit),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'code',
                   child: ListTile(
-                    leading: Icon(Icons.qr_code_2),
-                    title: Text('Show / Print Code'),
+                    leading: const Icon(Icons.qr_code_2),
+                    title: Text(l.showPrintCode),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                if (_activeRemoval == null)
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: ListTile(
+                      leading: const Icon(Icons.output),
+                      title: Text(l.removeBoxTitle),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  )
+                else
+                  PopupMenuItem(
+                    value: 'return',
+                    child: ListTile(
+                      leading: const Icon(Icons.input),
+                      title: Text(l.returnBoxTitle),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading: Icon(Icons.delete_outline, color: Colors.red),
-                    title: Text('Delete', style: TextStyle(color: Colors.red)),
+                    leading: const Icon(Icons.delete_outline, color: Colors.red),
+                    title: Text(l.delete, style: const TextStyle(color: Colors.red)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -204,45 +380,31 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
         ],
       ),
       body: _buildBody(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: _box != null
-          ? FloatingActionButton(
-              onPressed: () => _showAddMenu(),
-              child: const Icon(Icons.add),
+          ? ExpandableFab(
+              actions: [
+                ExpandableFabAction(
+                  icon: Icons.inventory_2,
+                  label: l.addSubBox,
+                  color: const Color(0xFF5C6BC0),
+                  onPressed: () => context.push('/boxes/create?parentBoxId=${widget.boxId}').then((_) => _loadData()),
+                ),
+                ExpandableFabAction(
+                  icon: Icons.label_outline,
+                  label: l.addItem,
+                  color: const Color(0xFFEF6C00),
+                  onPressed: () => context.push('/items/create?boxId=${widget.boxId}').then((_) => _loadData()),
+                ),
+              ],
             )
           : null,
     );
   }
 
-  void _showAddMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.inventory_2),
-              title: const Text('Add Sub-Box'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/boxes/create?parentBoxId=${widget.boxId}').then((_) => _loadData());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.label_outline),
-              title: const Text('Add Item'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/items/create?boxId=${widget.boxId}').then((_) => _loadData());
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildBody() {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -254,7 +416,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
           children: [
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _loadData, child: const Text('Retry')),
+            FilledButton(onPressed: _loadData, child: Text(l.retry)),
           ],
         ),
       );
@@ -269,15 +431,6 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Location breadcrumb
-          LocationBreadcrumb(
-            box: box,
-            onCabinetTap: (cabinetId) => context.push('/cabinets/$cabinetId'),
-            onBoxTap: (boxId) => context.push('/boxes/$boxId'),
-            onHouseholdTap: () => context.go('/home'),
-          ),
-          const SizedBox(height: 16),
-
           // Box info card
           Card(
             child: Padding(
@@ -309,7 +462,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                               ),
                             ),
                             Text(
-                              'Box #${box.containerNumber}',
+                              l.boxNumber(box.containerNumber),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -319,9 +472,24 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                       ),
                     ],
                   ),
-                  if (box.category != null) ...[
+                  if (_activeRemoval != null) ...[
                     const SizedBox(height: 12),
-                    Chip(label: Text(box.category!)),
+                    Chip(
+                      avatar: const Icon(Icons.output, size: 16),
+                      label: Text(l.boxIsOut),
+                      backgroundColor: Colors.red.shade100,
+                      side: BorderSide(color: Colors.red.shade300),
+                    ),
+                  ],
+                  if (box.categories.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: box.categories
+                          .map((c) => Chip(label: Text(c)))
+                          .toList(),
+                    ),
                   ],
                   if (box.description != null) ...[
                     const SizedBox(height: 8),
@@ -338,7 +506,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Sub-Boxes (${_childBoxes.length})',
+                l.subBoxesCount(_childBoxes.length),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -348,15 +516,15 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                   context.push('/boxes/create?parentBoxId=${widget.boxId}').then((_) => _loadData());
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
+                label: Text(l.add),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (_childBoxes.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('No sub-boxes.', textAlign: TextAlign.center),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(l.noSubBoxes, textAlign: TextAlign.center),
             )
           else
             ...List.generate(_childBoxes.length, (index) {
@@ -369,6 +537,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                     await context.push('/boxes/${childBox.id}');
                     _loadData();
                   },
+                  onLongPress: () => _showBoxCardMenu(childBox),
                 ),
               );
             }),
@@ -379,7 +548,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Items (${_items.length})',
+                l.itemsCount(_items.length),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -389,15 +558,15 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                   context.push('/items/create?boxId=${widget.boxId}').then((_) => _loadData());
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
+                label: Text(l.add),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (_items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('No items in this box.', textAlign: TextAlign.center),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(l.noItemsInBox, textAlign: TextAlign.center),
             )
           else
             ...List.generate(_items.length, (index) {
@@ -410,6 +579,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                     await context.push('/items/${item.id}');
                     _loadData();
                   },
+                  onRemoved: _loadData,
                 ),
               );
             }),

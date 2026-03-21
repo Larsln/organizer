@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/item_removal.dart';
 import '../../services/removal_service.dart';
 
@@ -32,26 +33,26 @@ class _ReturnDialogState extends State<ReturnDialog> {
   }
 
   Future<void> _submit() async {
+    final l = AppLocalizations.of(context)!;
     setState(() => _isSubmitting = true);
 
     try {
       final totalReturned =
           (widget.removal.quantityReturned ?? 0) + _quantityToReturn;
-      await _removalService.returnItem(widget.removal.id, totalReturned);
+      await _removalService.returnItem(
+        widget.removal.id,
+        totalReturned,
+        widget.removal.quantityRemoved,
+      );
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Returned $_quantityToReturn item(s).'),
-          ),
-        );
         widget.onCompleted?.call();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to return item.')),
+          SnackBar(content: Text(l.failedToReturnItem)),
         );
         setState(() => _isSubmitting = false);
       }
@@ -60,10 +61,11 @@ class _ReturnDialogState extends State<ReturnDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return AlertDialog(
-      title: const Text('Return Item'),
+      title: Text(l.returnItemTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +78,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Currently out: $_maxReturn',
+            l.currentlyOut(_maxReturn),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -85,7 +87,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
 
           // Quantity to return
           Text(
-            'Quantity to return: $_quantityToReturn',
+            l.quantityToReturn(_quantityToReturn),
             style: theme.textTheme.labelLarge,
           ),
           if (_maxReturn > 1)
@@ -103,7 +105,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Returning 1 item',
+                l.returnedCount(1),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -114,7 +116,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l.cancel),
         ),
         FilledButton(
           onPressed: _isSubmitting ? null : _submit,
@@ -124,7 +126,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Return'),
+              : Text(l.returnButton),
         ),
       ],
     );

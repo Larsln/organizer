@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/category_tag_provider.dart';
 import '../../providers/household_provider.dart';
 import '../../services/category_tag_service.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class CategoryTagScreen extends StatefulWidget {
   const CategoryTagScreen({super.key});
@@ -19,7 +20,7 @@ class _CategoryTagScreenState extends State<CategoryTagScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -30,23 +31,22 @@ class _CategoryTagScreenState extends State<CategoryTagScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Categories & Tags'),
+        title: Text(l.categoriesAndTagsTitle),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(text: 'Item Categories'),
-            Tab(text: 'Box Categories'),
-            Tab(text: 'Tags'),
+          tabs: [
+            Tab(text: l.categoryLabel),
+            Tab(text: l.tabTags),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: const [
-          _LabelTab(entityType: 'item', isTag: false),
-          _LabelTab(entityType: 'box', isTag: false),
+          _LabelTab(entityType: 'shared', isTag: false),
           _LabelTab(entityType: null, isTag: true),
         ],
       ),
@@ -82,8 +82,7 @@ class _LabelTabState extends State<_LabelTab>
 
   List<LabelEntry> _entries(CategoryTagProvider provider) {
     if (widget.isTag) return provider.tags;
-    if (widget.entityType == 'item') return provider.itemCategories;
-    return provider.boxCategories;
+    return provider.categories;
   }
 
   Future<void> _add() async {
@@ -99,7 +98,7 @@ class _LabelTabState extends State<_LabelTab>
       if (widget.isTag) {
         await _service.createTag(household.id, name);
       } else {
-        await _service.createCategory(household.id, name, widget.entityType!);
+        await _service.createCategory(household.id, name);
       }
       _controller.clear();
       if (mounted) {
@@ -109,7 +108,7 @@ class _LabelTabState extends State<_LabelTab>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.couldNotAdd(e.toString()))),
         );
       }
     } finally {
@@ -118,9 +117,31 @@ class _LabelTabState extends State<_LabelTab>
   }
 
   Future<void> _delete(LabelEntry entry) async {
+    final l = AppLocalizations.of(context)!;
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
     if (household == null) return;
+
+    if (!widget.isTag) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l.deleteCategoryTitle),
+          content: Text(l.deleteCategoryConfirm(entry.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.delete),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
 
     try {
       if (widget.isTag) {
@@ -135,7 +156,7 @@ class _LabelTabState extends State<_LabelTab>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.couldNotDelete(e.toString()))),
         );
       }
     }
@@ -144,6 +165,7 @@ class _LabelTabState extends State<_LabelTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final l = AppLocalizations.of(context)!;
     final provider = context.watch<CategoryTagProvider>();
     final entries = _entries(provider);
 
@@ -159,7 +181,7 @@ class _LabelTabState extends State<_LabelTab>
                   controller: _controller,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
-                    hintText: widget.isTag ? 'New tag…' : 'New category…',
+                    hintText: widget.isTag ? l.newTagHint : l.newCategoryHint,
                     border: const OutlineInputBorder(),
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
@@ -176,7 +198,7 @@ class _LabelTabState extends State<_LabelTab>
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Add'),
+                    : Text(l.add),
               ),
             ],
           ),
@@ -188,10 +210,10 @@ class _LabelTabState extends State<_LabelTab>
         if (!provider.loaded)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (entries.isEmpty)
-          const Expanded(
+          Expanded(
             child: Center(
               child: Text(
-                'No entries yet.\nAdd one above.',
+                l.noEntriesYet,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -206,7 +228,7 @@ class _LabelTabState extends State<_LabelTab>
                   title: Text(entry.name),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Delete',
+                    tooltip: l.deleteTooltip,
                     onPressed: () => _delete(entry),
                   ),
                 );

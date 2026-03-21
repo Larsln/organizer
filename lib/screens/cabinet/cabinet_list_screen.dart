@@ -4,8 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../models/cabinet.dart';
 import '../../providers/household_provider.dart';
+import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
+import '../../services/item_service.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/entity_card.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class CabinetListScreen extends StatefulWidget {
   const CabinetListScreen({super.key});
@@ -16,6 +20,8 @@ class CabinetListScreen extends StatefulWidget {
 
 class _CabinetListScreenState extends State<CabinetListScreen> {
   final _cabinetService = CabinetService();
+  final _boxService = BoxService();
+  final _itemService = ItemService();
   List<Cabinet> _cabinets = [];
   bool _isLoading = true;
   String? _error;
@@ -47,18 +53,120 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load cabinets.';
+          _error = AppLocalizations.of(context)!.failedToLoadCabinets;
           _isLoading = false;
         });
       }
     }
   }
 
+  void _showCardMenu(Cabinet cabinet) {
+    final l = AppLocalizations.of(context)!;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.edit),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await context.push('/cabinets/${cabinet.id}/edit');
+                _loadCabinets();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _deleteCabinet(cabinet);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteCabinet(Cabinet cabinet) async {
+    final l = AppLocalizations.of(context)!;
+    final household =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    if (household == null) return;
+
+    // Fetch content to show in dialog
+    final boxes = await _boxService.getBoxes(household.id, cabinetId: cabinet.id);
+    final items = await _itemService.getItems(household.id, cabinetId: cabinet.id);
+    if (!mounted) return;
+
+    final hasContent = boxes.isNotEmpty || items.isNotEmpty;
+    final deleteContents = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deleteCabinet),
+        content: Text(hasContent
+            ? l.deleteCabinetConfirm(boxes.length, items.length)
+            : l.deleteCabinetEmpty),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
+          ),
+          if (hasContent) ...[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.deleteKeepContents),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.deleteAlsoContents),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(l.delete),
+            ),
+        ],
+      ),
+    );
+
+    if (deleteContents == null || !mounted) return;
+
+    try {
+      if (deleteContents) {
+        await _itemService.deleteItemsByCabinet(cabinet.id);
+        for (final box in boxes) {
+          await _itemService.deleteItemsByBox(box.id);
+        }
+        await _boxService.deleteBoxesByCabinet(cabinet.id);
+      } else {
+        await _boxService.unassignBoxesFromCabinet(cabinet.id);
+        await _itemService.unassignItemsFromCabinet(cabinet.id);
+      }
+      await _cabinetService.deleteCabinet(cabinet.id);
+      if (mounted) {
+        _loadCabinets();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.failedToDeleteCabinet)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cabinets'),
+        title: Text(l.cabinetsTitle),
       ),
       body: _buildBody(),
       floatingActionButton: FloatingActionButton(
@@ -72,6 +180,8 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
   }
 
   Widget _buildBody() {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -85,7 +195,7 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _loadCabinets,
-              child: const Text('Retry'),
+              child: Text(l.retry),
             ),
           ],
         ),
@@ -95,9 +205,9 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
     if (_cabinets.isEmpty) {
       return EmptyState(
         icon: Icons.kitchen,
-        title: 'No cabinets yet',
-        subtitle: 'Create your first cabinet to start organizing.',
-        actionLabel: 'Create Cabinet',
+        title: l.noCabinetsYet,
+        subtitle: l.noCabinetsSubtitle,
+        actionLabel: l.createCabinet,
         onAction: () async {
           await context.push('/cabinets/create');
           _loadCabinets();
@@ -107,93 +217,23 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
 
     return RefreshIndicator(
       onRefresh: _loadCabinets,
-      child: GridView.builder(
+      child: ListView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.4,
-        ),
         itemCount: _cabinets.length,
         itemBuilder: (context, index) {
           final cabinet = _cabinets[index];
-          return _CabinetGridCard(
-            cabinet: cabinet,
-            onTap: () async {
-              await context.push('/cabinets/${cabinet.id}');
-              _loadCabinets();
-            },
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CabinetCard(
+              cabinet: cabinet,
+              onTap: () async {
+                await context.push('/cabinets/${cabinet.id}');
+                _loadCabinets();
+              },
+              onLongPress: () => _showCardMenu(cabinet),
+            ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _CabinetGridCard extends StatelessWidget {
-  final Cabinet cabinet;
-  final VoidCallback? onTap;
-
-  const _CabinetGridCard({required this.cabinet, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.kitchen, color: colorScheme.tertiary, size: 24),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: colorScheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '#${cabinet.containerNumber}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onTertiaryContainer,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                cabinet.title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (cabinet.location != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  cabinet.location!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -7,6 +7,10 @@ import '../../models/cabinet.dart';
 import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
+import '../../widgets/multi_category_picker.dart';
+import '../../widgets/qr_code_widget.dart';
+import '../../widgets/qr_scan_sheet.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class BoxFormScreen extends StatefulWidget {
   final String? boxId;
@@ -32,27 +36,19 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
   final _cabinetService = CabinetService();
 
   final _titleController = TextEditingController();
-  final _categoryController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _colorController = TextEditingController();
+  final _cabinetController = TextEditingController();
+  final _parentBoxController = TextEditingController();
+  final _cabinetFocusNode = FocusNode();
+  final _parentBoxFocusNode = FocusNode();
 
+  List<String> _selectedCategories = [];
   String? _selectedCabinetId;
   String? _selectedParentBoxId;
   List<Cabinet> _cabinets = [];
   List<ItemBox> _availableBoxes = [];
   bool _isLoading = false;
   bool _isLoadingData = true;
-
-  static const _presetColors = [
-    {'name': 'Red', 'hex': '#F44336'},
-    {'name': 'Blue', 'hex': '#2196F3'},
-    {'name': 'Green', 'hex': '#4CAF50'},
-    {'name': 'Orange', 'hex': '#FF9800'},
-    {'name': 'Purple', 'hex': '#9C27B0'},
-    {'name': 'Yellow', 'hex': '#FFEB3B'},
-    {'name': 'Teal', 'hex': '#009688'},
-    {'name': 'Pink', 'hex': '#E91E63'},
-  ];
 
   @override
   void initState() {
@@ -65,11 +61,16 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
   @override
   void dispose() {
     _titleController.dispose();
-    _categoryController.dispose();
     _descriptionController.dispose();
-    _colorController.dispose();
+    _cabinetController.dispose();
+    _parentBoxController.dispose();
+    _cabinetFocusNode.dispose();
+    _parentBoxFocusNode.dispose();
     super.dispose();
   }
+
+  String _cabinetDisplay(Cabinet c) => '#${c.containerNumber} ${c.title}';
+  String _boxDisplay(ItemBox b) => '#${b.containerNumber} ${b.title}';
 
   Future<void> _loadFormData() async {
     final household =
@@ -83,9 +84,8 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
       if (widget.isEditing) {
         final box = await _boxService.getBox(widget.boxId!);
         _titleController.text = box.title;
-        _categoryController.text = box.category ?? '';
+        _selectedCategories = List.from(box.categories);
         _descriptionController.text = box.description ?? '';
-        _colorController.text = box.color ?? '';
         _selectedCabinetId = box.cabinetId;
         _selectedParentBoxId = box.parentBoxId;
       }
@@ -93,23 +93,134 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
       if (mounted) {
         setState(() {
           _cabinets = cabinets;
-          // Filter out current box from available parent boxes
           _availableBoxes = boxes.where((b) => b.id != widget.boxId).toList();
           _isLoadingData = false;
         });
+
+        if (_selectedCabinetId != null) {
+          final cab = _cabinets
+              .where((c) => c.id == _selectedCabinetId)
+              .firstOrNull;
+          if (cab != null) _cabinetController.text = _cabinetDisplay(cab);
+        }
+        if (_selectedParentBoxId != null) {
+          final box = _availableBoxes
+              .where((b) => b.id == _selectedParentBoxId)
+              .firstOrNull;
+          if (box != null) _parentBoxController.text = _boxDisplay(box);
+        }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to load form data.')),
+          SnackBar(
+              content:
+                  Text(AppLocalizations.of(context)!.failedToLoadFormData)),
         );
         context.pop();
       }
     }
   }
 
+  void _selectCabinet(Cabinet cabinet) {
+    _cabinetController.text = _cabinetDisplay(cabinet);
+    _parentBoxController.clear();
+    setState(() {
+      _selectedCabinetId = cabinet.id;
+      _selectedParentBoxId = null;
+    });
+  }
+
+  void _clearCabinet() {
+    _cabinetController.clear();
+    setState(() => _selectedCabinetId = null);
+  }
+
+  void _selectParentBox(ItemBox box) {
+    _parentBoxController.text = _boxDisplay(box);
+    _cabinetController.clear();
+    setState(() {
+      _selectedParentBoxId = box.id;
+      _selectedCabinetId = null;
+    });
+  }
+
+  void _clearParentBox() {
+    _parentBoxController.clear();
+    setState(() => _selectedParentBoxId = null);
+  }
+
+  Future<void> _scanForCabinet() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.cabinet) {
+      final match = _cabinets
+          .where((c) =>
+              c.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectCabinet(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
+  Future<void> _scanForParentBox() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.box) {
+      final match = _availableBoxes
+          .where((b) =>
+              b.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectParentBox(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
+  void _validateSelections() {
+    if (_cabinetController.text.isEmpty) {
+      _selectedCabinetId = null;
+    } else if (_selectedCabinetId != null) {
+      final cab =
+          _cabinets.where((c) => c.id == _selectedCabinetId).firstOrNull;
+      if (cab == null || _cabinetController.text != _cabinetDisplay(cab)) {
+        _selectedCabinetId = null;
+      }
+    }
+    if (_parentBoxController.text.isEmpty) {
+      _selectedParentBoxId = null;
+    } else if (_selectedParentBoxId != null) {
+      final box = _availableBoxes
+          .where((b) => b.id == _selectedParentBoxId)
+          .firstOrNull;
+      if (box == null || _parentBoxController.text != _boxDisplay(box)) {
+        _selectedParentBoxId = null;
+      }
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    _validateSelections();
 
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
@@ -124,15 +235,10 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
           title: _titleController.text.trim(),
           cabinetId: _selectedCabinetId,
           parentBoxId: _selectedParentBoxId,
-          category: _categoryController.text.trim().isEmpty
-              ? null
-              : _categoryController.text.trim(),
+          categories: _selectedCategories,
           description: _descriptionController.text.trim().isEmpty
               ? null
               : _descriptionController.text.trim(),
-          color: _colorController.text.trim().isEmpty
-              ? null
-              : _colorController.text.trim(),
         );
       } else {
         await _boxService.createBox(
@@ -140,33 +246,21 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
           _titleController.text.trim(),
           cabinetId: _selectedCabinetId,
           parentBoxId: _selectedParentBoxId,
-          category: _categoryController.text.trim().isEmpty
-              ? null
-              : _categoryController.text.trim(),
+          categories: _selectedCategories,
           description: _descriptionController.text.trim().isEmpty
               ? null
               : _descriptionController.text.trim(),
-          color: _colorController.text.trim().isEmpty
-              ? null
-              : _colorController.text.trim(),
         );
       }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.isEditing ? 'Box updated.' : 'Box created.'),
-          ),
-        );
-        context.pop();
-      }
+      if (mounted) context.pop();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              widget.isEditing ? 'Failed to update box.' : 'Failed to create box.',
-            ),
+            content: Text(widget.isEditing
+                ? AppLocalizations.of(context)!.failedToUpdateBox
+                : AppLocalizations.of(context)!.failedToCreateBox),
           ),
         );
         setState(() => _isLoading = false);
@@ -174,21 +268,14 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     }
   }
 
-  Color? _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return null;
-    try {
-      final h = hex.replaceFirst('#', '');
-      if (h.length == 6) return Color(int.parse('FF$h', radix: 16));
-      if (h.length == 8) return Color(int.parse(h, radix: 16));
-    } catch (_) {}
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isEditing ? 'Edit Box' : 'New Box'),
+        title: Text(widget.isEditing ? l.editBox : l.newBox),
       ),
       body: _isLoadingData
           ? const Center(child: CircularProgressIndicator())
@@ -201,161 +288,211 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                   children: [
                     TextFormField(
                       controller: _titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Title *',
-                        hintText: 'e.g., Electronics Box',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.inventory_2),
+                      decoration: InputDecoration(
+                        labelText: l.titleLabel,
+                        hintText: l.boxTitleHint,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.inventory_2),
                       ),
                       textCapitalization: TextCapitalization.words,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Please enter a title.';
+                          return l.validationEnterTitle;
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _categoryController,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        hintText: 'e.g., Electronics, Tools',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      textCapitalization: TextCapitalization.words,
+                    MultiCategoryPickerField(
+                      selected: _selectedCategories,
+                      onChanged: (val) =>
+                          setState(() => _selectedCategories = val),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _descriptionController,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Optional description',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.description_outlined),
+                      decoration: InputDecoration(
+                        labelText: l.descriptionLabel,
+                        hintText: l.descriptionHint,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.description_outlined),
                       ),
                       maxLines: 3,
                       textCapitalization: TextCapitalization.sentences,
                     ),
                     const SizedBox(height: 16),
 
-                    // Color picker
-                    Text('Color', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _presetColors.map((preset) {
-                        final color = _parseColor(preset['hex']);
-                        final isSelected = _colorController.text == preset['hex'];
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _colorController.text =
-                                  isSelected ? '' : preset['hex']!;
-                            });
-                          },
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: isSelected
-                                  ? Border.all(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                      width: 3,
-                                    )
-                                  : Border.all(
-                                      color: Theme.of(context).colorScheme.outline,
-                                      width: 1,
-                                    ),
+                    // ── Cabinet autocomplete ──────────────────────────
+                    RawAutocomplete<Cabinet>(
+                      textEditingController: _cabinetController,
+                      focusNode: _cabinetFocusNode,
+                      displayStringForOption: _cabinetDisplay,
+                      optionsBuilder: (textEditingValue) {
+                        final q = textEditingValue.text.toUpperCase();
+                        if (q.isEmpty) return _cabinets;
+                        return _cabinets.where((c) =>
+                            c.containerNumber.toUpperCase().contains(q) ||
+                            c.title.toUpperCase().contains(q));
+                      },
+                      onSelected: _selectCabinet,
+                      fieldViewBuilder:
+                          (ctx, controller, focusNode, onSubmitted) {
+                        return TextFormField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: InputDecoration(
+                            labelText: l.cabinetOptionalLabel,
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.kitchen),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_selectedCabinetId != null)
+                                  IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: _clearCabinet,
+                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.qr_code_scanner),
+                                  onPressed: _scanForCabinet,
+                                ),
+                              ],
                             ),
                           ),
                         );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Location picker - Cabinet
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedCabinetId,
-                      decoration: const InputDecoration(
-                        labelText: 'Cabinet (optional)',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.kitchen),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('No cabinet'),
-                        ),
-                        ..._cabinets.map((cabinet) {
-                          return DropdownMenuItem(
-                            value: cabinet.id,
-                            child: Text(cabinet.title),
-                          );
-                        }),
-                      ],
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedCabinetId = value;
-                          // Clear parent box if setting a cabinet
-                          if (value != null) {
-                            _selectedParentBoxId = null;
-                          }
-                        });
+                      },
+                      optionsViewBuilder: (ctx, onSelected, options) {
+                        return _OptionsDropdown<Cabinet>(
+                          options: options,
+                          onSelected: onSelected,
+                          numberOf: (c) => c.containerNumber,
+                          titleOf: (c) => c.title,
+                          theme: theme,
+                        );
                       },
                     ),
                     const SizedBox(height: 16),
 
-                    // Location picker - Parent Box
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedParentBoxId,
-                      decoration: const InputDecoration(
-                        labelText: 'Parent Box (optional)',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.inventory_2),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('No parent box'),
-                        ),
-                        ..._availableBoxes.map((box) {
-                          return DropdownMenuItem(
-                            value: box.id,
-                            child: Text(box.title),
-                          );
-                        }),
-                      ],
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedParentBoxId = value;
-                          // Clear cabinet if setting a parent box
-                          if (value != null) {
-                            _selectedCabinetId = null;
-                          }
-                        });
+                    // ── Parent box autocomplete ───────────────────────
+                    RawAutocomplete<ItemBox>(
+                      textEditingController: _parentBoxController,
+                      focusNode: _parentBoxFocusNode,
+                      displayStringForOption: _boxDisplay,
+                      optionsBuilder: (textEditingValue) {
+                        final q = textEditingValue.text.toUpperCase();
+                        if (q.isEmpty) return _availableBoxes;
+                        return _availableBoxes.where((b) =>
+                            b.containerNumber.toUpperCase().contains(q) ||
+                            b.title.toUpperCase().contains(q));
+                      },
+                      onSelected: _selectParentBox,
+                      fieldViewBuilder:
+                          (ctx, controller, focusNode, onSubmitted) {
+                        return TextFormField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: InputDecoration(
+                            labelText: l.parentBoxOptionalLabel,
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.inventory_2),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_selectedParentBoxId != null)
+                                  IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: _clearParentBox,
+                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.qr_code_scanner),
+                                  onPressed: _scanForParentBox,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                      optionsViewBuilder: (ctx, onSelected, options) {
+                        return _OptionsDropdown<ItemBox>(
+                          options: options,
+                          onSelected: onSelected,
+                          numberOf: (b) => b.containerNumber,
+                          titleOf: (b) => b.title,
+                          theme: theme,
+                        );
                       },
                     ),
                     const SizedBox(height: 24),
+
                     FilledButton(
                       onPressed: _isLoading ? null : _save,
                       child: _isLoading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(widget.isEditing ? 'Save Changes' : 'Create Box'),
+                          : Text(widget.isEditing
+                              ? l.saveChanges
+                              : l.createBox),
                     ),
                   ],
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _OptionsDropdown<T extends Object> extends StatelessWidget {
+  final Iterable<T> options;
+  final AutocompleteOnSelected<T> onSelected;
+  final String Function(T) numberOf;
+  final String Function(T) titleOf;
+  final ThemeData theme;
+
+  const _OptionsDropdown({
+    required this.options,
+    required this.onSelected,
+    required this.numberOf,
+    required this.titleOf,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: 200,
+            maxWidth: MediaQuery.sizeOf(context).width - 32,
+          ),
+          child: ListView.builder(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            itemCount: options.length,
+            itemBuilder: (ctx, i) {
+              final item = options.elementAt(i);
+              return ListTile(
+                leading: Text(
+                  '#${numberOf(item)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                title: Text(titleOf(item)),
+                onTap: () => onSelected(item),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

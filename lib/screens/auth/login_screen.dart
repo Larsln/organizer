@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -35,12 +36,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
 
+    final l = AppLocalizations.of(context)!;
+
     if (success) {
       context.go('/households');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.error ?? 'Login failed.'),
+          content: Text(authProvider.error ?? l.loginFailed),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -51,9 +54,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleForgotPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
+      final l = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your email address first.'),
+        SnackBar(
+          content: Text(l.forgotPasswordEmailHint),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -65,17 +69,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset email sent. Check your inbox.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } else {
+    final l = AppLocalizations.of(context)!;
+
+    if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.error ?? 'Failed to send reset email.'),
+          content: Text(authProvider.error ?? l.failedToSendResetEmail),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -85,6 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final isLoading = context.watch<AuthProvider>().isLoading;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -107,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Organizer',
+                    l.appTitle,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
@@ -116,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Sign in to your account',
+                    l.loginSubtitle,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -128,18 +128,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.emailLabel,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Please enter your email.';
+                        return l.validationEnterEmail;
                       }
                       if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$')
                           .hasMatch(value.trim())) {
-                        return 'Please enter a valid email.';
+                        return l.validationValidEmail;
                       }
                       return null;
                     },
@@ -152,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _handleLogin(),
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: l.passwordLabel,
                       prefixIcon: const Icon(Icons.lock_outlined),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -170,7 +170,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Please enter your password.';
+                        return l.validationEnterPassword;
                       }
                       return null;
                     },
@@ -180,7 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: isLoading ? null : _handleForgotPassword,
-                      child: const Text('Forgot password?'),
+                      child: Text(l.forgotPassword),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -195,21 +195,21 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Sign In'),
+                        : Text(l.signIn),
                   ),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "Don't have an account?",
+                        l.noAccount,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       TextButton(
                         onPressed: isLoading
                             ? null
                             : () => context.go('/register'),
-                        child: const Text('Sign Up'),
+                        child: Text(l.signUp),
                       ),
                     ],
                   ),

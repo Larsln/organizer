@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../providers/household_provider.dart';
 import '../../services/cabinet_service.dart';
+import '../../widgets/multi_category_picker.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class CabinetFormScreen extends StatefulWidget {
   final String? cabinetId;
@@ -23,6 +25,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _locationController = TextEditingController();
+  List<String> _selectedCategories = [];
 
   bool _isLoading = false;
   bool _isLoadingCabinet = false;
@@ -50,6 +53,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
       final cabinet = await _cabinetService.getCabinet(widget.cabinetId!);
       if (mounted) {
         _titleController.text = cabinet.title;
+        _selectedCategories = List.from(cabinet.categories);
         _descriptionController.text = cabinet.description ?? '';
         _locationController.text = cabinet.location ?? '';
         setState(() => _isLoadingCabinet = false);
@@ -57,7 +61,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to load cabinet.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.failedToLoadCabinet)),
         );
         context.pop();
       }
@@ -78,6 +82,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
         await _cabinetService.updateCabinet(
           widget.cabinetId!,
           title: _titleController.text.trim(),
+          categories: _selectedCategories,
           description: _descriptionController.text.trim().isEmpty
               ? null
               : _descriptionController.text.trim(),
@@ -89,6 +94,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
         await _cabinetService.createCabinet(
           household.id,
           _titleController.text.trim(),
+          categories: _selectedCategories,
           description: _descriptionController.text.trim().isEmpty
               ? null
               : _descriptionController.text.trim(),
@@ -99,22 +105,15 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.isEditing ? 'Cabinet updated.' : 'Cabinet created.'),
-          ),
-        );
         context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              widget.isEditing
-                  ? 'Failed to update cabinet.'
-                  : 'Failed to create cabinet.',
-            ),
+            content: Text(widget.isEditing
+                ? AppLocalizations.of(context)!.failedToUpdateCabinet
+                : AppLocalizations.of(context)!.failedToCreateCabinet),
           ),
         );
         setState(() => _isLoading = false);
@@ -124,9 +123,10 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isEditing ? 'Edit Cabinet' : 'New Cabinet'),
+        title: Text(widget.isEditing ? l.editCabinet : l.newCabinet),
       ),
       body: _isLoadingCabinet
           ? const Center(child: CircularProgressIndicator())
@@ -139,39 +139,45 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                   children: [
                     TextFormField(
                       controller: _titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Title *',
-                        hintText: 'e.g., Kitchen Cabinet',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.kitchen),
+                      decoration: InputDecoration(
+                        labelText: l.titleLabel,
+                        hintText: l.cabinetTitleHint,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.kitchen),
                       ),
                       textCapitalization: TextCapitalization.words,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Please enter a title.';
+                          return l.validationEnterTitle;
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
+                    MultiCategoryPickerField(
+                      selected: _selectedCategories,
+                      onChanged: (val) =>
+                          setState(() => _selectedCategories = val),
+                    ),
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _locationController,
-                      decoration: const InputDecoration(
-                        labelText: 'Location',
-                        hintText: 'e.g., Kitchen, Living Room',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.location_on_outlined),
+                      decoration: InputDecoration(
+                        labelText: l.locationLabel,
+                        hintText: l.locationHint,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.location_on_outlined),
                       ),
                       textCapitalization: TextCapitalization.words,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _descriptionController,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Optional description',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.description_outlined),
+                      decoration: InputDecoration(
+                        labelText: l.descriptionLabel,
+                        hintText: l.descriptionHint,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.description_outlined),
                       ),
                       maxLines: 3,
                       textCapitalization: TextCapitalization.sentences,
@@ -185,7 +191,7 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(widget.isEditing ? 'Save Changes' : 'Create Cabinet'),
+                          : Text(widget.isEditing ? l.saveChanges : l.createCabinet),
                     ),
                   ],
                 ),

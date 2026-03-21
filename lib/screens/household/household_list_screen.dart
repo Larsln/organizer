@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/household_provider.dart';
+import '../../providers/locale_provider.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class HouseholdListScreen extends StatefulWidget {
   const HouseholdListScreen({super.key});
@@ -25,6 +27,7 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final householdProvider = context.watch<HouseholdProvider>();
     final colorScheme = Theme.of(context).colorScheme;
     final households = householdProvider.households;
@@ -32,21 +35,38 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Households'),
+        title: Text(l.myHouseholdsTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.mail_outlined),
-            tooltip: 'Invitations',
+            tooltip: l.invitationsTooltip,
             onPressed: () => context.push('/invitations'),
           ),
+          const _LanguageButton(),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Sign Out',
+            tooltip: l.signOut,
             onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(l.signOutConfirmTitle),
+                  content: Text(l.signOutConfirmContent),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: Text(l.cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: Text(l.signOut),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true || !context.mounted) return;
               await context.read<AuthProvider>().signOut();
-              if (context.mounted) {
-                context.go('/login');
-              }
+              if (context.mounted) context.go('/login');
             },
           ),
         ],
@@ -70,7 +90,7 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                           color: colorScheme.onPrimaryContainer,
                         ),
                         title: Text(
-                          '${pendingInvitations.length} pending invitation${pendingInvitations.length > 1 ? 's' : ''}',
+                          l.pendingInvitationsCount(pendingInvitations.length),
                           style: TextStyle(
                             color: colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.w500,
@@ -98,7 +118,7 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'No households yet',
+                              l.noHouseholdsYet,
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium
@@ -108,7 +128,7 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Create one to get started',
+                              l.createOneToGetStarted,
                               style: Theme.of(context)
                                   .textTheme
                                   .bodyMedium
@@ -135,13 +155,13 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                           household.name,
                           style: const TextStyle(fontWeight: FontWeight.w500),
                         ),
-                        subtitle: const Text('Tap to open'),
+                        subtitle: Text(l.tapToOpen),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
                           await householdProvider
                               .selectHousehold(household);
                           if (context.mounted) {
-                            context.go('/home');
+                            context.push('/home');
                           }
                         },
                       ),
@@ -153,8 +173,71 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/households/create'),
         icon: const Icon(Icons.add),
-        label: const Text('New Household'),
+        label: Text(l.newHouseholdButton),
       ),
+    );
+  }
+}
+
+class _LanguageButton extends StatelessWidget {
+  const _LanguageButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final localeProvider = context.watch<LocaleProvider>();
+    final current = localeProvider.locale?.languageCode;
+
+    return PopupMenuButton<String?>(
+      icon: const Icon(Icons.language),
+      tooltip: l.language,
+      onSelected: (code) {
+        localeProvider.setLocale(code == null ? null : Locale(code));
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: null,
+          child: Row(
+            children: [
+              const SizedBox(width: 24),
+              const SizedBox(width: 8),
+              Text(l.languageSystem),
+              if (current == null) ...[
+                const Spacer(),
+                const Icon(Icons.check, size: 18),
+              ],
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'de',
+          child: Row(
+            children: [
+              const SizedBox(width: 24),
+              const SizedBox(width: 8),
+              Text(l.languageGerman),
+              if (current == 'de') ...[
+                const Spacer(),
+                const Icon(Icons.check, size: 18),
+              ],
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'en',
+          child: Row(
+            children: [
+              const SizedBox(width: 24),
+              const SizedBox(width: 8),
+              Text(l.languageEnglish),
+              if (current == 'en') ...[
+                const Spacer(),
+                const Icon(Icons.check, size: 18),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

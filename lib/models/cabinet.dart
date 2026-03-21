@@ -1,8 +1,10 @@
 class Cabinet {
   final String id;
   final String householdId;
-  final int containerNumber;
+  final String containerNumber;
   final String title;
+  final String? category;
+  final List<String> categories;
   final String? description;
   final String? location;
   final String? qrCodeData;
@@ -15,6 +17,8 @@ class Cabinet {
     required this.householdId,
     required this.containerNumber,
     required this.title,
+    this.category,
+    this.categories = const [],
     this.description,
     this.location,
     this.qrCodeData,
@@ -27,8 +31,13 @@ class Cabinet {
     return Cabinet(
       id: json['id'] as String,
       householdId: json['household_id'] as String,
-      containerNumber: json['container_number'] as int,
+      containerNumber: json['container_number'].toString(),
       title: json['title'] as String,
+      category: json['category'] as String?,
+      categories: (json['categories'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
       description: json['description'] as String?,
       location: json['location'] as String?,
       qrCodeData: json['qr_code_data'] as String?,
@@ -44,6 +53,8 @@ class Cabinet {
       'household_id': householdId,
       'container_number': containerNumber,
       'title': title,
+      'category': category,
+      'categories': categories,
       'description': description,
       'location': location,
       'qr_code_data': qrCodeData,
@@ -56,8 +67,10 @@ class Cabinet {
   Cabinet copyWith({
     String? id,
     String? householdId,
-    int? containerNumber,
+    String? containerNumber,
     String? title,
+    String? category,
+    List<String>? categories,
     String? description,
     String? location,
     String? qrCodeData,
@@ -70,6 +83,8 @@ class Cabinet {
       householdId: householdId ?? this.householdId,
       containerNumber: containerNumber ?? this.containerNumber,
       title: title ?? this.title,
+      category: category ?? this.category,
+      categories: categories ?? this.categories,
       description: description ?? this.description,
       location: location ?? this.location,
       qrCodeData: qrCodeData ?? this.qrCodeData,

@@ -16,6 +16,7 @@ class Item {
   final DateTime? warrantyUntil;
   final String? notes;
   final String? matrixCodeData;
+  final String? externalBarcode;
   final String createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -38,6 +39,7 @@ class Item {
     this.warrantyUntil,
     this.notes,
     this.matrixCodeData,
+    this.externalBarcode,
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
@@ -69,6 +71,7 @@ class Item {
           : null,
       notes: json['notes'] as String?,
       matrixCodeData: json['matrix_code_data'] as String?,
+      externalBarcode: json['external_barcode'] as String?,
       createdBy: json['created_by'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -94,6 +97,7 @@ class Item {
       'warranty_until': warrantyUntil?.toIso8601String(),
       'notes': notes,
       'matrix_code_data': matrixCodeData,
+      'external_barcode': externalBarcode,
       'created_by': createdBy,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
@@ -118,6 +122,7 @@ class Item {
     DateTime? warrantyUntil,
     String? notes,
     String? matrixCodeData,
+    String? externalBarcode,
     String? createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -140,6 +145,7 @@ class Item {
       warrantyUntil: warrantyUntil ?? this.warrantyUntil,
       notes: notes ?? this.notes,
       matrixCodeData: matrixCodeData ?? this.matrixCodeData,
+      externalBarcode: externalBarcode ?? this.externalBarcode,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

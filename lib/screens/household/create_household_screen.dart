@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/household_provider.dart';
+import 'package:organizer/l10n/app_localizations.dart';
 
 class CreateHouseholdScreen extends StatefulWidget {
   const CreateHouseholdScreen({super.key});
@@ -31,18 +32,14 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
 
     if (!mounted) return;
 
+    final l = AppLocalizations.of(context)!;
+
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Household created!'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
       context.pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? 'Failed to create household.'),
+          content: Text(provider.error ?? l.failedToCreateHousehold),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -52,12 +49,13 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final isLoading = context.watch<HouseholdProvider>().isLoading;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Household'),
+        title: Text(l.createHouseholdTitle),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -76,7 +74,7 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'New Household',
+                    l.newHouseholdHeading,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
@@ -90,15 +88,15 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
                     textInputAction: TextInputAction.done,
                     textCapitalization: TextCapitalization.words,
                     onFieldSubmitted: (_) => _handleCreate(),
-                    decoration: const InputDecoration(
-                      labelText: 'Household Name',
-                      hintText: 'e.g. My Home',
-                      prefixIcon: Icon(Icons.home_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.householdNameLabel,
+                      hintText: l.householdNameHint,
+                      prefixIcon: const Icon(Icons.home_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a name.';
+                        return l.validationEnterName;
                       }
                       return null;
                     },
@@ -115,7 +113,7 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Create'),
+                        : Text(l.create),
                   ),
                 ],
               ),

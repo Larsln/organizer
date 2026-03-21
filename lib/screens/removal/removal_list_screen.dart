@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/item_removal.dart';
 import '../../providers/household_provider.dart';
 import '../../services/removal_service.dart' hide RemovalType;
@@ -48,7 +49,7 @@ class _RemovalListScreenState extends State<RemovalListScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Failed to load removals.';
+          _error = AppLocalizations.of(context)!.failedToLoadRemovals;
           _isLoading = false;
         });
       }
@@ -67,15 +68,18 @@ class _RemovalListScreenState extends State<RemovalListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Active Removals'),
+        title: Text(l.activeRemovalsTitle),
       ),
       body: _buildBody(),
     );
   }
 
   Widget _buildBody() {
+    final l = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -87,17 +91,17 @@ class _RemovalListScreenState extends State<RemovalListScreen> {
           children: [
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _loadRemovals, child: const Text('Retry')),
+            FilledButton(onPressed: _loadRemovals, child: Text(l.retry)),
           ],
         ),
       );
     }
 
     if (_activeRemovals.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.assignment_return,
-        title: 'No active removals',
-        subtitle: 'Items that are temporarily removed will appear here.',
+        title: l.noActiveRemovals,
+        subtitle: l.noActiveRemovalsSubtitle,
       );
     }
 
@@ -132,6 +136,7 @@ class _RemovalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isTemporary = removal.removalType == RemovalType.temporary;
@@ -160,7 +165,7 @@ class _RemovalCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isTemporary ? 'Temporary' : 'Permanent',
+                  isTemporary ? l.removalTypeTemporary : l.removalTypePermanent,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: isTemporary
                         ? colorScheme.onPrimaryContainer
@@ -199,13 +204,13 @@ class _RemovalCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Quantity out: ${removal.quantityOut}',
+                  l.quantityOut(removal.quantityOut),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (removal.reason != null && removal.reason!.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Reason: ${removal.reason}',
+                    l.reasonPrefix(removal.reason!),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -218,7 +223,7 @@ class _RemovalCard extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: onReturnTap,
                       icon: const Icon(Icons.assignment_return, size: 18),
-                      label: const Text('Return'),
+                      label: Text(l.returnButton),
                     ),
                   ),
                 ],
