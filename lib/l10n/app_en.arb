@@ -183,7 +183,7 @@
   "failedToDeleteCabinet": "Failed to delete cabinet.",
   "failedToLoadCabinetDetails": "Failed to load cabinet details.",
   "addBox": "Add Box",
-  "cabinetNumber": "Cabinet #{number}",
+  "cabinetNumber": "Cabinet {number}",
   "@cabinetNumber": {
     "placeholders": {
       "number": { "type": "String" }
@@ -234,7 +234,7 @@
   "boxDeleted": "Box deleted.",
   "failedToDeleteBox": "Failed to delete box.",
   "failedToLoadBoxDetails": "Failed to load box details.",
-  "boxNumber": "Box #{number}",
+  "boxNumber": "Box {number}",
   "@boxNumber": {
     "placeholders": {
       "number": { "type": "String" }
@@ -256,8 +256,8 @@
   "noItemsInBox": "No items in this box.",
 
   "itemsTitle": "Items",
-  "goToItemNumberTooltip": "Go to item #",
-  "goToItemNumberTitle": "Go to item #",
+  "goToItemNumberTooltip": "Go to item",
+  "goToItemNumberTitle": "Go to item",
   "itemNumberHint": "Item number",
   "searchItemsHint": "Search items...",
   "filterAll": "All",
@@ -267,7 +267,7 @@
   "addItemAction": "Add Item",
   "noMatches": "No matches",
   "noMatchesSubtitle": "Try a different search or filter.",
-  "itemNotFound": "Item #{number} not found.",
+  "itemNotFound": "Item {number} not found.",
   "@itemNotFound": {
     "placeholders": {
       "number": { "type": "int" }
@@ -300,7 +300,7 @@
   "itemDeleted": "Item deleted.",
   "failedToDeleteItem": "Failed to delete item.",
   "failedToLoadItemDetails": "Failed to load item details.",
-  "itemNumber": "Item #{number}",
+  "itemNumber": "Item {number}",
   "@itemNumber": {
     "placeholders": {
       "number": { "type": "int" }
@@ -452,6 +452,19 @@
 
   "searchCodeOrTitle": "Code or title…",
   "searchHint": "Enter a code or title to search across cabinets, boxes, and items.",
+
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteSelectedConfirm": "Delete {count} selected item(s)?",
+  "@deleteSelectedConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
 
   "deleteCategoryTitle": "Delete Category",
   "deleteCategoryConfirm": "Really delete \"{name}\"? The category will also be removed from all cabinets, boxes, and items.",

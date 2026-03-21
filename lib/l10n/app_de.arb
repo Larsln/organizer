@@ -183,7 +183,7 @@
   "failedToDeleteCabinet": "Schrank konnte nicht gelöscht werden.",
   "failedToLoadCabinetDetails": "Schrankdetails konnten nicht geladen werden.",
   "addBox": "Kiste hinzufügen",
-  "cabinetNumber": "Schrank #{number}",
+  "cabinetNumber": "Schrank {number}",
   "@cabinetNumber": {
     "placeholders": {
       "number": { "type": "String" }
@@ -234,7 +234,7 @@
   "boxDeleted": "Kiste gelöscht.",
   "failedToDeleteBox": "Kiste konnte nicht gelöscht werden.",
   "failedToLoadBoxDetails": "Kistendetails konnten nicht geladen werden.",
-  "boxNumber": "Kiste #{number}",
+  "boxNumber": "Kiste {number}",
   "@boxNumber": {
     "placeholders": {
       "number": { "type": "String" }
@@ -256,8 +256,8 @@
   "noItemsInBox": "Keine Gegenstände in dieser Kiste.",
 
   "itemsTitle": "Gegenstände",
-  "goToItemNumberTooltip": "Zu Gegenstand # gehen",
-  "goToItemNumberTitle": "Zu Gegenstand # gehen",
+  "goToItemNumberTooltip": "Zu Gegenstand gehen",
+  "goToItemNumberTitle": "Zu Gegenstand gehen",
   "itemNumberHint": "Gegenstandsnummer",
   "searchItemsHint": "Gegenstände suchen...",
   "filterAll": "Alle",
@@ -267,7 +267,7 @@
   "addItemAction": "Gegenstand hinzufügen",
   "noMatches": "Keine Treffer",
   "noMatchesSubtitle": "Versuche eine andere Suche oder Filter.",
-  "itemNotFound": "Gegenstand #{number} nicht gefunden.",
+  "itemNotFound": "Gegenstand {number} nicht gefunden.",
   "@itemNotFound": {
     "placeholders": {
       "number": { "type": "int" }
@@ -300,7 +300,7 @@
   "itemDeleted": "Gegenstand gelöscht.",
   "failedToDeleteItem": "Gegenstand konnte nicht gelöscht werden.",
   "failedToLoadItemDetails": "Details konnten nicht geladen werden.",
-  "itemNumber": "Gegenstand #{number}",
+  "itemNumber": "Gegenstand {number}",
   "@itemNumber": {
     "placeholders": {
       "number": { "type": "int" }
@@ -452,6 +452,19 @@
 
   "searchCodeOrTitle": "Code oder Titel…",
   "searchHint": "Code oder Titel eingeben, um Schränke, Kisten und Gegenstände zu durchsuchen.",
+
+  "selectedCount": "{count} ausgewählt",
+  "@selectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteSelectedConfirm": "{count} ausgewählte(s) Element(e) löschen?",
+  "@deleteSelectedConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
 
   "deleteCategoryTitle": "Kategorie löschen",
   "deleteCategoryConfirm": "\"{name}\" wirklich löschen? Die Kategorie wird auch von allen Schränken, Kisten und Gegenständen entfernt.",

@@ -24,6 +24,11 @@ class _BoxListScreenState extends State<BoxListScreen> {
   bool _isLoading = true;
   String? _error;
 
+  // Selection state
+  final Set<String> _selected = {};
+
+  bool get _isSelecting => _selected.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +51,8 @@ class _BoxListScreenState extends State<BoxListScreen> {
         setState(() {
           _boxes = boxes;
           _isLoading = false;
+          _selected.removeWhere(
+              (id) => !boxes.any((b) => b.id == id));
         });
       }
     } catch (e) {
@@ -58,54 +65,69 @@ class _BoxListScreenState extends State<BoxListScreen> {
     }
   }
 
-  void _showCardMenu(ItemBox box) {
-    final l = AppLocalizations.of(context)!;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(l.edit),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await context.push('/boxes/${box.id}/edit');
-                _loadBoxes();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteBox(box);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selected.contains(id)) {
+        _selected.remove(id);
+      } else {
+        _selected.add(id);
+      }
+    });
   }
 
-  Future<void> _deleteBox(ItemBox box) async {
+  void _clearSelection() {
+    setState(() => _selected.clear());
+  }
+
+  void _onCardTap(ItemBox box) {
+    if (_isSelecting) {
+      _toggleSelection(box.id);
+    } else {
+      context.push('/boxes/${box.id}').then((_) => _loadBoxes());
+    }
+  }
+
+  void _onCardLongPress(ItemBox box) {
+    if (!_isSelecting) {
+      setState(() => _selected.add(box.id));
+    }
+  }
+
+  void _editSelected() {
+    if (_selected.length != 1) return;
+    final id = _selected.first;
+    _clearSelection();
+    context.push('/boxes/$id/edit').then((_) => _loadBoxes());
+  }
+
+  Future<void> _deleteSelected() async {
     final l = AppLocalizations.of(context)!;
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
     if (household == null) return;
 
-    final childBoxes = await _boxService.getChildBoxes(box.id);
-    final items = await _itemService.getItems(household.id, boxId: box.id);
+    // Check if any selected box has content
+    var totalSubBoxes = 0;
+    var totalItems = 0;
+    final contentMap = <String, ({List<String> childBoxIds, int itemCount})>{};
+
+    for (final id in _selected) {
+      final childBoxes = await _boxService.getChildBoxes(id);
+      final items = await _itemService.getItems(household.id, boxId: id);
+      totalSubBoxes += childBoxes.length;
+      totalItems += items.length;
+      contentMap[id] = (childBoxIds: childBoxes.map((b) => b.id).toList(), itemCount: items.length);
+    }
     if (!mounted) return;
 
-    final hasContent = childBoxes.isNotEmpty || items.isNotEmpty;
+    final hasContent = totalSubBoxes > 0 || totalItems > 0;
+
     final deleteContents = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.deleteBox),
+        title: Text(l.deleteSelectedConfirm(_selected.length)),
         content: Text(hasContent
-            ? l.deleteBoxConfirm(childBoxes.length, items.length)
+            ? l.deleteBoxConfirm(totalSubBoxes, totalItems)
             : l.deleteBoxEmpty),
         actions: [
           TextButton(
@@ -135,20 +157,22 @@ class _BoxListScreenState extends State<BoxListScreen> {
     if (deleteContents == null || !mounted) return;
 
     try {
-      if (deleteContents) {
-        await _itemService.deleteItemsByBox(box.id);
-        for (final child in childBoxes) {
-          await _itemService.deleteItemsByBox(child.id);
+      for (final id in _selected.toList()) {
+        if (deleteContents) {
+          await _itemService.deleteItemsByBox(id);
+          final childBoxIds = contentMap[id]?.childBoxIds ?? [];
+          for (final childId in childBoxIds) {
+            await _itemService.deleteItemsByBox(childId);
+          }
+          await _boxService.deleteChildBoxes(id);
+        } else {
+          await _boxService.unassignChildBoxes(id);
+          await _itemService.unassignItemsFromBox(id);
         }
-        await _boxService.deleteChildBoxes(box.id);
-      } else {
-        await _boxService.unassignChildBoxes(box.id);
-        await _itemService.unassignItemsFromBox(box.id);
+        await _boxService.deleteBox(id);
       }
-      await _boxService.deleteBox(box.id);
-      if (mounted) {
-        _loadBoxes();
-      }
+      _clearSelection();
+      _loadBoxes();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -161,17 +185,46 @@ class _BoxListScreenState extends State<BoxListScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.boxesTitle),
-      ),
-      body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await context.push('/boxes/create');
-          _loadBoxes();
-        },
-        child: const Icon(Icons.add),
+    return PopScope(
+      canPop: !_isSelecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _clearSelection();
+      },
+      child: Scaffold(
+        appBar: _isSelecting
+            ? AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _clearSelection,
+                ),
+                title: Text(l.selectedCount(_selected.length)),
+                actions: [
+                  if (_selected.length == 1)
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: l.edit,
+                      onPressed: _editSelected,
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: l.delete,
+                    onPressed: _deleteSelected,
+                  ),
+                ],
+              )
+            : AppBar(
+                title: Text(l.boxesTitle),
+              ),
+        body: _buildBody(),
+        floatingActionButton: _isSelecting
+            ? null
+            : FloatingActionButton(
+                onPressed: () async {
+                  await context.push('/boxes/create');
+                  _loadBoxes();
+                },
+                child: const Icon(Icons.add),
+              ),
       ),
     );
   }
@@ -220,11 +273,10 @@ class _BoxListScreenState extends State<BoxListScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: BoxCard(
               box: box,
-              onTap: () async {
-                await context.push('/boxes/${box.id}');
-                _loadBoxes();
-              },
-              onLongPress: () => _showCardMenu(box),
+              selected: _selected.contains(box.id),
+              onTap: () => _onCardTap(box),
+              onLongPress: () => _onCardLongPress(box),
+              onChanged: _loadBoxes,
             ),
           );
         },

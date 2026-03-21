@@ -531,7 +531,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                         return _OptionsDropdown<Cabinet>(
                           options: options,
                           onSelected: onSelected,
-                          numberOf: (c) => c.containerNumber,
+                          numberOf: (c) => containerAlphaCode(c.containerNumber),
                           titleOf: (c) => c.title,
                           theme: theme,
                         );
@@ -582,7 +582,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                         return _OptionsDropdown<ItemBox>(
                           options: options,
                           onSelected: onSelected,
-                          numberOf: (b) => b.containerNumber,
+                          numberOf: (b) => containerAlphaCode(b.containerNumber),
                           titleOf: (b) => b.title,
                           theme: theme,
                         );
@@ -1054,7 +1054,7 @@ class _OptionsDropdown<T extends Object> extends StatelessWidget {
               final item = options.elementAt(i);
               return ListTile(
                 leading: Text(
-                  '#${numberOf(item)}',
+                  numberOf(item),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.primary,

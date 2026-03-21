@@ -26,6 +26,7 @@ class _EntityCardBase extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Widget? trailingButton;
+  final bool selected;
 
   const _EntityCardBase({
     required this.title,
@@ -35,6 +36,7 @@ class _EntityCardBase extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.trailingButton,
+    this.selected = false,
   });
 
   @override
@@ -45,6 +47,9 @@ class _EntityCardBase extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       elevation: 1,
+      color: selected
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+          : null,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -53,22 +58,25 @@ class _EntityCardBase extends StatelessWidget {
             // Colored accent bar
             Container(width: 4, height: 64, color: accent),
             const SizedBox(width: 10),
-            // Number pill badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.5),
-              ),
-              child: Text(
-                number,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.bold,
+            // Selection checkbox or number pill badge
+            if (selected)
+              Icon(Icons.check_circle, color: theme.colorScheme.primary, size: 28)
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.5),
+                ),
+                child: Text(
+                  number,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
             const SizedBox(width: 12),
             // Title and subtitle
             Expanded(
@@ -120,12 +128,14 @@ class CabinetCard extends StatelessWidget {
   final Cabinet cabinet;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final bool selected;
 
   const CabinetCard({
     super.key,
     required this.cabinet,
     this.onTap,
     this.onLongPress,
+    this.selected = false,
   });
 
   @override
@@ -137,6 +147,7 @@ class CabinetCard extends StatelessWidget {
       accentColor: Colors.green.shade600,
       onTap: onTap,
       onLongPress: onLongPress,
+      selected: selected,
     );
   }
 }
@@ -149,6 +160,7 @@ class BoxCard extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onChanged;
+  final bool selected;
 
   const BoxCard({
     super.key,
@@ -156,6 +168,7 @@ class BoxCard extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onChanged,
+    this.selected = false,
   });
 
   @override
@@ -228,10 +241,13 @@ class _BoxCardState extends State<BoxCard> {
       accentColor: _trafficLight(context),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      trailingButton: IconButton(
-        icon: Icon(_activeRemoval != null ? Icons.input : Icons.output),
-        onPressed: _loading ? null : _openAction,
-      ),
+      selected: widget.selected,
+      trailingButton: widget.selected
+          ? null
+          : IconButton(
+              icon: Icon(_activeRemoval != null ? Icons.input : Icons.output),
+              onPressed: _loading ? null : _openAction,
+            ),
     );
   }
 }
@@ -243,13 +259,17 @@ class _BoxCardState extends State<BoxCard> {
 class ItemCard extends StatefulWidget {
   final Item item;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onRemoved;
+  final bool selected;
 
   const ItemCard({
     super.key,
     required this.item,
     this.onTap,
+    this.onLongPress,
     this.onRemoved,
+    this.selected = false,
   });
 
   @override
@@ -301,74 +321,24 @@ class _ItemCardState extends State<ItemCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = _trafficLight(context);
     final quantityText = _loadingAvailable
         ? '…/${widget.item.quantity}'
         : '$_availableQuantity/${widget.item.quantity}';
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      child: Row(
-        children: [
-          // Colored accent bar
-          Container(width: 4, height: 64, color: accent),
-          const SizedBox(width: 10),
-          // ID pill badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.5),
+    return _EntityCardBase(
+      title: widget.item.title,
+      subtitle: quantityText,
+      number: toAlphaCode(widget.item.itemNumber),
+      accentColor: _trafficLight(context),
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      selected: widget.selected,
+      trailingButton: widget.selected
+          ? null
+          : IconButton(
+              icon: const Icon(Icons.output),
+              onPressed: _openRemovalDialog,
             ),
-            child: Text(
-              toAlphaCode(widget.item.itemNumber),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: accent,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Tappable centre: title + available/total
-          Expanded(
-            child: InkWell(
-              onTap: widget.onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.item.title,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      quantityText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Remove button
-          IconButton(
-            icon: const Icon(Icons.output),
-            onPressed: _openRemovalDialog,
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
     );
   }
 }

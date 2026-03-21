@@ -38,7 +38,7 @@ class QrCodeData {
 
   String get raw => 'ORG:${type.prefix}:$number';
 
-  String get displayLabel => '${type.label} #$number';
+  String get displayLabel => '${type.label} $number';
 
   static QrCodeData? tryParse(String data) {
     final parts = data.split(':');

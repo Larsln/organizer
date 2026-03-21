@@ -26,6 +26,11 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
   bool _isLoading = true;
   String? _error;
 
+  // Selection state
+  final Set<String> _selected = {};
+
+  bool get _isSelecting => _selected.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +53,8 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
         setState(() {
           _cabinets = cabinets;
           _isLoading = false;
+          _selected.removeWhere(
+              (id) => !cabinets.any((c) => c.id == id));
         });
       }
     } catch (e) {
@@ -60,55 +67,70 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
     }
   }
 
-  void _showCardMenu(Cabinet cabinet) {
-    final l = AppLocalizations.of(context)!;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(l.edit),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await context.push('/cabinets/${cabinet.id}/edit');
-                _loadCabinets();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteCabinet(cabinet);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selected.contains(id)) {
+        _selected.remove(id);
+      } else {
+        _selected.add(id);
+      }
+    });
   }
 
-  Future<void> _deleteCabinet(Cabinet cabinet) async {
+  void _clearSelection() {
+    setState(() => _selected.clear());
+  }
+
+  void _onCardTap(Cabinet cabinet) {
+    if (_isSelecting) {
+      _toggleSelection(cabinet.id);
+    } else {
+      context.push('/cabinets/${cabinet.id}').then((_) => _loadCabinets());
+    }
+  }
+
+  void _onCardLongPress(Cabinet cabinet) {
+    if (!_isSelecting) {
+      setState(() => _selected.add(cabinet.id));
+    }
+  }
+
+  void _editSelected() {
+    if (_selected.length != 1) return;
+    final id = _selected.first;
+    _clearSelection();
+    context.push('/cabinets/$id/edit').then((_) => _loadCabinets());
+  }
+
+  Future<void> _deleteSelected() async {
     final l = AppLocalizations.of(context)!;
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
     if (household == null) return;
 
-    // Fetch content to show in dialog
-    final boxes = await _boxService.getBoxes(household.id, cabinetId: cabinet.id);
-    final items = await _itemService.getItems(household.id, cabinetId: cabinet.id);
+    // Check if any selected cabinet has content
+    var totalBoxes = 0;
+    var totalItems = 0;
+    final contentMap = <String, ({List<String> boxIds, int itemCount})>{};
+
+    for (final id in _selected) {
+      final boxes = await _boxService.getBoxes(household.id, cabinetId: id);
+      final items = await _itemService.getItems(household.id, cabinetId: id);
+      totalBoxes += boxes.length;
+      totalItems += items.length;
+      contentMap[id] = (boxIds: boxes.map((b) => b.id).toList(), itemCount: items.length);
+    }
     if (!mounted) return;
 
-    final hasContent = boxes.isNotEmpty || items.isNotEmpty;
+    final hasContent = totalBoxes > 0 || totalItems > 0;
+
+    // null = cancelled, true = delete contents, false = keep contents
     final deleteContents = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.deleteCabinet),
+        title: Text(l.deleteSelectedConfirm(_selected.length)),
         content: Text(hasContent
-            ? l.deleteCabinetConfirm(boxes.length, items.length)
+            ? l.deleteCabinetConfirm(totalBoxes, totalItems)
             : l.deleteCabinetEmpty),
         actions: [
           TextButton(
@@ -138,20 +160,22 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
     if (deleteContents == null || !mounted) return;
 
     try {
-      if (deleteContents) {
-        await _itemService.deleteItemsByCabinet(cabinet.id);
-        for (final box in boxes) {
-          await _itemService.deleteItemsByBox(box.id);
+      for (final id in _selected.toList()) {
+        if (deleteContents) {
+          await _itemService.deleteItemsByCabinet(id);
+          final boxIds = contentMap[id]?.boxIds ?? [];
+          for (final boxId in boxIds) {
+            await _itemService.deleteItemsByBox(boxId);
+          }
+          await _boxService.deleteBoxesByCabinet(id);
+        } else {
+          await _boxService.unassignBoxesFromCabinet(id);
+          await _itemService.unassignItemsFromCabinet(id);
         }
-        await _boxService.deleteBoxesByCabinet(cabinet.id);
-      } else {
-        await _boxService.unassignBoxesFromCabinet(cabinet.id);
-        await _itemService.unassignItemsFromCabinet(cabinet.id);
+        await _cabinetService.deleteCabinet(id);
       }
-      await _cabinetService.deleteCabinet(cabinet.id);
-      if (mounted) {
-        _loadCabinets();
-      }
+      _clearSelection();
+      _loadCabinets();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -164,17 +188,46 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.cabinetsTitle),
-      ),
-      body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await context.push('/cabinets/create');
-          _loadCabinets();
-        },
-        child: const Icon(Icons.add),
+    return PopScope(
+      canPop: !_isSelecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _clearSelection();
+      },
+      child: Scaffold(
+        appBar: _isSelecting
+            ? AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _clearSelection,
+                ),
+                title: Text(l.selectedCount(_selected.length)),
+                actions: [
+                  if (_selected.length == 1)
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: l.edit,
+                      onPressed: _editSelected,
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: l.delete,
+                    onPressed: _deleteSelected,
+                  ),
+                ],
+              )
+            : AppBar(
+                title: Text(l.cabinetsTitle),
+              ),
+        body: _buildBody(),
+        floatingActionButton: _isSelecting
+            ? null
+            : FloatingActionButton(
+                onPressed: () async {
+                  await context.push('/cabinets/create');
+                  _loadCabinets();
+                },
+                child: const Icon(Icons.add),
+              ),
       ),
     );
   }
@@ -226,11 +279,9 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: CabinetCard(
               cabinet: cabinet,
-              onTap: () async {
-                await context.push('/cabinets/${cabinet.id}');
-                _loadCabinets();
-              },
-              onLongPress: () => _showCardMenu(cabinet),
+              selected: _selected.contains(cabinet.id),
+              onTap: () => _onCardTap(cabinet),
+              onLongPress: () => _onCardLongPress(cabinet),
             ),
           );
         },

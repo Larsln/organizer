@@ -453,7 +453,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String cabinetNumber(String number) {
-    return 'Schrank #$number';
+    return 'Schrank $number';
   }
 
   @override
@@ -565,7 +565,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String boxNumber(String number) {
-    return 'Kiste #$number';
+    return 'Kiste $number';
   }
 
   @override
@@ -588,10 +588,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get itemsTitle => 'Gegenstände';
 
   @override
-  String get goToItemNumberTooltip => 'Zu Gegenstand # gehen';
+  String get goToItemNumberTooltip => 'Zu Gegenstand gehen';
 
   @override
-  String get goToItemNumberTitle => 'Zu Gegenstand # gehen';
+  String get goToItemNumberTitle => 'Zu Gegenstand gehen';
 
   @override
   String get itemNumberHint => 'Gegenstandsnummer';
@@ -623,7 +623,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String itemNotFound(int number) {
-    return 'Gegenstand #$number nicht gefunden.';
+    return 'Gegenstand $number nicht gefunden.';
   }
 
   @override
@@ -711,7 +711,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String itemNumber(int number) {
-    return 'Gegenstand #$number';
+    return 'Gegenstand $number';
   }
 
   @override
@@ -979,6 +979,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get searchHint =>
       'Code oder Titel eingeben, um Schränke, Kisten und Gegenstände zu durchsuchen.';
+
+  @override
+  String selectedCount(int count) {
+    return '$count ausgewählt';
+  }
+
+  @override
+  String deleteSelectedConfirm(int count) {
+    return '$count ausgewählte(s) Element(e) löschen?';
+  }
 
   @override
   String get deleteCategoryTitle => 'Kategorie löschen';

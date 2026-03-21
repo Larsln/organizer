@@ -929,7 +929,7 @@ abstract class AppLocalizations {
   /// No description provided for @cabinetNumber.
   ///
   /// In en, this message translates to:
-  /// **'Cabinet #{number}'**
+  /// **'Cabinet {number}'**
   String cabinetNumber(String number);
 
   /// No description provided for @boxesCount.
@@ -1133,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @boxNumber.
   ///
   /// In en, this message translates to:
-  /// **'Box #{number}'**
+  /// **'Box {number}'**
   String boxNumber(String number);
 
   /// No description provided for @subBoxesCount.
@@ -1169,13 +1169,13 @@ abstract class AppLocalizations {
   /// No description provided for @goToItemNumberTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Go to item #'**
+  /// **'Go to item'**
   String get goToItemNumberTooltip;
 
   /// No description provided for @goToItemNumberTitle.
   ///
   /// In en, this message translates to:
-  /// **'Go to item #'**
+  /// **'Go to item'**
   String get goToItemNumberTitle;
 
   /// No description provided for @itemNumberHint.
@@ -1235,7 +1235,7 @@ abstract class AppLocalizations {
   /// No description provided for @itemNotFound.
   ///
   /// In en, this message translates to:
-  /// **'Item #{number} not found.'**
+  /// **'Item {number} not found.'**
   String itemNotFound(int number);
 
   /// No description provided for @editItem.
@@ -1403,7 +1403,7 @@ abstract class AppLocalizations {
   /// No description provided for @itemNumber.
   ///
   /// In en, this message translates to:
-  /// **'Item #{number}'**
+  /// **'Item {number}'**
   String itemNumber(int number);
 
   /// No description provided for @quantityDetailLabel.
@@ -1879,6 +1879,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a code or title to search across cabinets, boxes, and items.'**
   String get searchHint;
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @deleteSelectedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} selected item(s)?'**
+  String deleteSelectedConfirm(int count);
 
   /// No description provided for @deleteCategoryTitle.
   ///

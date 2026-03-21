@@ -28,6 +28,11 @@ class _ItemListScreenState extends State<ItemListScreen> {
   String? _selectedCategory;
   List<String> _categories = [];
 
+  // Selection state
+  final Set<String> _selected = {};
+
+  bool get _isSelecting => _selected.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +69,8 @@ class _ItemListScreenState extends State<ItemListScreen> {
           _allItems = items;
           _categories = categories.toList()..sort();
           _isLoading = false;
+          _selected.removeWhere(
+              (id) => !items.any((i) => i.id == id));
         });
         _applyFilters();
       }
@@ -101,6 +108,80 @@ class _ItemListScreenState extends State<ItemListScreen> {
     }
 
     setState(() => _filteredItems = items);
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selected.contains(id)) {
+        _selected.remove(id);
+      } else {
+        _selected.add(id);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(() => _selected.clear());
+  }
+
+  void _onCardTap(Item item) {
+    if (_isSelecting) {
+      _toggleSelection(item.id);
+    } else {
+      context.push('/items/${item.id}').then((_) => _loadItems());
+    }
+  }
+
+  void _onCardLongPress(Item item) {
+    if (!_isSelecting) {
+      setState(() => _selected.add(item.id));
+    }
+  }
+
+  void _editSelected() {
+    if (_selected.length != 1) return;
+    final id = _selected.first;
+    _clearSelection();
+    context.push('/items/$id/edit').then((_) => _loadItems());
+  }
+
+  Future<void> _deleteSelected() async {
+    final l = AppLocalizations.of(context)!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deleteSelectedConfirm(_selected.length)),
+        content: Text(l.deleteItemConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: Text(l.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      for (final id in _selected.toList()) {
+        await _itemService.deleteItem(id);
+      }
+      _clearSelection();
+      _loadItems();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.failedToDeleteItem)),
+        );
+      }
+    }
   }
 
   void _showGotoDialog() {
@@ -154,17 +235,43 @@ class _ItemListScreenState extends State<ItemListScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.itemsTitle),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.tag),
-            tooltip: l.goToItemNumberTooltip,
-            onPressed: _showGotoDialog,
-          ),
-        ],
-      ),
+    return PopScope(
+      canPop: !_isSelecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _clearSelection();
+      },
+      child: Scaffold(
+      appBar: _isSelecting
+          ? AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: _clearSelection,
+              ),
+              title: Text(l.selectedCount(_selected.length)),
+              actions: [
+                if (_selected.length == 1)
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: l.edit,
+                    onPressed: _editSelected,
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: l.delete,
+                  onPressed: _deleteSelected,
+                ),
+              ],
+            )
+          : AppBar(
+              title: Text(l.itemsTitle),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.tag),
+                  tooltip: l.goToItemNumberTooltip,
+                  onPressed: _showGotoDialog,
+                ),
+              ],
+            ),
       body: Column(
         children: [
           // Search and filter bar
@@ -246,12 +353,15 @@ class _ItemListScreenState extends State<ItemListScreen> {
           Expanded(child: _buildBody()),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await context.push('/items/create');
-          _loadItems();
-        },
-        child: const Icon(Icons.add),
+        floatingActionButton: _isSelecting
+            ? null
+            : FloatingActionButton(
+                onPressed: () async {
+                  await context.push('/items/create');
+                  _loadItems();
+                },
+                child: const Icon(Icons.add),
+              ),
       ),
     );
   }
@@ -308,10 +418,9 @@ class _ItemListScreenState extends State<ItemListScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: ItemCard(
               item: item,
-              onTap: () async {
-                await context.push('/items/${item.id}');
-                _loadItems();
-              },
+              selected: _selected.contains(item.id),
+              onTap: () => _onCardTap(item),
+              onLongPress: () => _onCardLongPress(item),
               onRemoved: _loadItems,
             ),
           );
