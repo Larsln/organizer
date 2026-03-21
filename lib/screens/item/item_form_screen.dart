@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/box.dart';
+import '../../utils/id_format.dart';
 import '../../models/cabinet.dart';
 import '../../providers/category_tag_provider.dart';
 import '../../providers/household_provider.dart';
@@ -86,8 +87,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     super.dispose();
   }
 
-  String _cabinetDisplay(Cabinet c) => '#${c.containerNumber} ${c.title}';
-  String _boxDisplay(ItemBox b) => '#${b.containerNumber} ${b.title}';
+  String _cabinetDisplay(Cabinet c) => '${containerAlphaCode(c.containerNumber)} ${c.title}';
+  String _boxDisplay(ItemBox b) => '${containerAlphaCode(b.containerNumber)} ${b.title}';
 
   void _selectCabinet(Cabinet cabinet) {
     _cabinetController.text = _cabinetDisplay(cabinet);
@@ -846,10 +847,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
   void initState() {
     super.initState();
     _selected = List.from(widget.selected);
-    final extras = widget.customCategories
-        .where((c) => !kDefaultCategories.contains(c))
-        .toList();
-    _allCategories = [...kDefaultCategories, ...extras]..sort();
+    _allCategories = List.from(widget.customCategories)..sort();
   }
 
   @override

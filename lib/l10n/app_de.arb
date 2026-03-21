@@ -450,6 +450,9 @@
 
   "cannotInviteYourself": "Du kannst dich nicht selbst einladen.",
 
+  "searchCodeOrTitle": "Code oder Titel…",
+  "searchHint": "Code oder Titel eingeben, um Schränke, Kisten und Gegenstände zu durchsuchen.",
+
   "deleteCategoryTitle": "Kategorie löschen",
   "deleteCategoryConfirm": "\"{name}\" wirklich löschen? Die Kategorie wird auch von allen Schränken, Kisten und Gegenständen entfernt.",
   "@deleteCategoryConfirm": {

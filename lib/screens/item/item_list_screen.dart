@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
 import '../../services/item_service.dart';
+import '../../utils/id_format.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/entity_card.dart';
 import 'package:organizer/l10n/app_localizations.dart';
@@ -83,9 +84,8 @@ class _ItemListScreenState extends State<ItemListScreen> {
     final query = raw.toLowerCase();
 
     if (query.isNotEmpty) {
-      // If the query is "#N" or purely numeric, also match by item number
-      final numStr = raw.startsWith('#') ? raw.substring(1) : raw;
-      final asNumber = int.tryParse(numStr);
+      // Try as alphanumeric code or raw number
+      final asNumber = fromAlphaCode(raw) ?? int.tryParse(raw);
 
       items = items.where((item) {
         if (asNumber != null && item.itemNumber == asNumber) return true;
@@ -113,13 +113,12 @@ class _ItemListScreenState extends State<ItemListScreen> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          keyboardType: TextInputType.number,
+          textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
             hintText: l.itemNumberHint,
-            prefixText: '#',
             border: const OutlineInputBorder(),
           ),
-          onSubmitted: (_) => _navigateToNumber(ctx, controller.text),
+          onSubmitted: (_) => _navigateToCode(ctx, controller.text),
         ),
         actions: [
           TextButton(
@@ -127,7 +126,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
             child: Text(l.cancel),
           ),
           FilledButton(
-            onPressed: () => _navigateToNumber(ctx, controller.text),
+            onPressed: () => _navigateToCode(ctx, controller.text),
             child: Text(l.go),
           ),
         ],
@@ -135,8 +134,11 @@ class _ItemListScreenState extends State<ItemListScreen> {
     );
   }
 
-  void _navigateToNumber(BuildContext dialogContext, String text) {
-    final number = int.tryParse(text.trim());
+  void _navigateToCode(BuildContext dialogContext, String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    // Try as alphanumeric code first, then as raw number
+    final number = fromAlphaCode(trimmed) ?? int.tryParse(trimmed);
     if (number == null) return;
     final match = _allItems.where((i) => i.itemNumber == number).firstOrNull;
     Navigator.of(dialogContext).pop();

@@ -111,9 +111,8 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(widget.isEditing
-                ? AppLocalizations.of(context)!.failedToUpdateCabinet
-                : AppLocalizations.of(context)!.failedToCreateCabinet),
+            content: Text(e.toString()),
+            duration: const Duration(seconds: 10),
           ),
         );
         setState(() => _isLoading = false);

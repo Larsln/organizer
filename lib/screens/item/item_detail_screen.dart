@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/item.dart';
+import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
 import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
@@ -387,7 +388,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                '#${item.itemNumber}',
+                                toAlphaCode(item.itemNumber),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color:
                                       theme.colorScheme.onSecondaryContainer,

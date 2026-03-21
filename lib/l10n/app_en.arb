@@ -450,6 +450,9 @@
 
   "cannotInviteYourself": "You cannot invite yourself.",
 
+  "searchCodeOrTitle": "Code or title…",
+  "searchHint": "Enter a code or title to search across cabinets, boxes, and items.",
+
   "deleteCategoryTitle": "Delete Category",
   "deleteCategoryConfirm": "Really delete \"{name}\"? The category will also be removed from all cabinets, boxes, and items.",
   "@deleteCategoryConfirm": {

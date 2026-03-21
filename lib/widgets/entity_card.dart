@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/box.dart';
 import '../models/box_removal.dart';
 import '../models/cabinet.dart';
+import '../utils/id_format.dart';
 import '../models/item.dart';
 import '../screens/removal/box_removal_dialog.dart';
 import '../screens/removal/box_return_dialog.dart';
@@ -132,7 +133,7 @@ class CabinetCard extends StatelessWidget {
     return _EntityCardBase(
       title: cabinet.title,
       subtitle: cabinet.location ?? cabinet.description,
-      number: cabinet.containerNumber,
+      number: containerAlphaCode(cabinet.containerNumber),
       accentColor: Colors.green.shade600,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -223,7 +224,7 @@ class _BoxCardState extends State<BoxCard> {
     return _EntityCardBase(
       title: widget.box.title,
       subtitle: widget.box.category ?? widget.box.description,
-      number: widget.box.containerNumber,
+      number: containerAlphaCode(widget.box.containerNumber),
       accentColor: _trafficLight(context),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
@@ -323,7 +324,7 @@ class _ItemCardState extends State<ItemCard> {
               border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.5),
             ),
             child: Text(
-              '${widget.item.itemNumber}',
+              toAlphaCode(widget.item.itemNumber),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: accent,
                 fontWeight: FontWeight.bold,

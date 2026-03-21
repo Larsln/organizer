@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/item_removal.dart';
+import '../../utils/id_format.dart';
 import '../../services/removal_service.dart';
 
 /// A dialog for returning previously removed items.
@@ -71,7 +72,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.removal.itemTitle ?? 'Item #${widget.removal.itemNumber ?? ''}',
+            widget.removal.itemTitle ?? 'Item ${widget.removal.itemNumber != null ? toAlphaCode(widget.removal.itemNumber!) : ''}',
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w600,
             ),

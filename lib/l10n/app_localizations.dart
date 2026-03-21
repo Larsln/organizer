@@ -1868,6 +1868,18 @@ abstract class AppLocalizations {
   /// **'You cannot invite yourself.'**
   String get cannotInviteYourself;
 
+  /// No description provided for @searchCodeOrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code or title…'**
+  String get searchCodeOrTitle;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a code or title to search across cabinets, boxes, and items.'**
+  String get searchHint;
+
   /// No description provided for @deleteCategoryTitle.
   ///
   /// In en, this message translates to:

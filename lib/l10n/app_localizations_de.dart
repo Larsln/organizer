@@ -974,6 +974,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cannotInviteYourself => 'Du kannst dich nicht selbst einladen.';
 
   @override
+  String get searchCodeOrTitle => 'Code oder Titel…';
+
+  @override
+  String get searchHint =>
+      'Code oder Titel eingeben, um Schränke, Kisten und Gegenstände zu durchsuchen.';
+
+  @override
   String get deleteCategoryTitle => 'Kategorie löschen';
 
   @override

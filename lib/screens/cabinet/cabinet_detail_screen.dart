@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/cabinet.dart';
 import '../../models/box.dart';
+import '../../utils/id_format.dart';
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
 import '../../services/cabinet_service.dart';
@@ -400,7 +401,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                               ),
                             ),
                             Text(
-                              l.cabinetNumber(cabinet.containerNumber),
+                              l.cabinetNumber(containerAlphaCode(cabinet.containerNumber)),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),

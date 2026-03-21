@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/box_removal.dart';
+import '../../utils/id_format.dart';
 import '../../services/box_removal_service.dart';
 
 class BoxReturnDialog extends StatefulWidget {
@@ -52,7 +53,7 @@ class _BoxReturnDialogState extends State<BoxReturnDialog> {
       title: Text(l.returnBoxTitle),
       content: Text(
         widget.removal.boxTitle ??
-            'Box #${widget.removal.boxNumber ?? ''}',
+            'Box ${widget.removal.boxNumber != null ? containerAlphaCode(widget.removal.boxNumber!) : ''}',
         style: theme.textTheme.titleSmall
             ?.copyWith(fontWeight: FontWeight.w600),
       ),

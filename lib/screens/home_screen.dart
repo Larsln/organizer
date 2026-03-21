@@ -13,6 +13,7 @@ import '../services/box_removal_service.dart';
 import '../services/removal_service.dart' hide RemovalType;
 import 'removal/box_return_dialog.dart';
 import 'removal/return_dialog.dart';
+import '../utils/id_format.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -179,7 +180,7 @@ class _OverviewTab extends StatelessWidget {
             padding: WidgetStateProperty.all(
               const EdgeInsets.symmetric(horizontal: 8),
             ),
-            onTap: () => context.push('/items'),
+            onTap: () => context.push('/search'),
           ),
           const SizedBox(height: 24),
 
@@ -386,7 +387,7 @@ class _RecentItemTile extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: colorScheme.primaryContainer,
           child: Text(
-            '#${item.itemNumber}',
+            toAlphaCode(item.itemNumber),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -699,7 +700,7 @@ class _ItemRemovalCard extends StatelessWidget {
                 GestureDetector(
                   onTap: () => context.push('/items/${removal.itemId}'),
                   child: Text(
-                    removal.itemTitle ?? 'Item #${removal.itemNumber ?? ''}',
+                    removal.itemTitle ?? 'Item ${removal.itemNumber != null ? toAlphaCode(removal.itemNumber!) : ''}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.primary,
@@ -780,7 +781,7 @@ class _BoxRemovalCard extends StatelessWidget {
                 GestureDetector(
                   onTap: () => context.push('/boxes/${removal.boxId}'),
                   child: Text(
-                    removal.boxTitle ?? 'Box #${removal.boxNumber ?? ''}',
+                    removal.boxTitle ?? 'Box ${removal.boxNumber != null ? containerAlphaCode(removal.boxNumber!) : ''}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.primary,

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/box.dart';
 import '../models/cabinet.dart';
 import '../models/item.dart';
+import '../utils/id_format.dart';
 import '../providers/household_provider.dart';
 
 /// A search result entry with entity type, title, subtitle, and ID.
@@ -130,7 +131,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
         results.add(SearchResult(
           id: cabinet.id,
           title: cabinet.title,
-          subtitle: cabinet.location ?? 'Cabinet #${cabinet.containerNumber}',
+          subtitle: cabinet.location ?? 'Cabinet ${containerAlphaCode(cabinet.containerNumber)}',
           type: SearchResultType.cabinet,
         ));
       }
@@ -148,7 +149,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
         results.add(SearchResult(
           id: box.id,
           title: box.title,
-          subtitle: box.category ?? 'Box #${box.containerNumber}',
+          subtitle: box.category ?? 'Box ${containerAlphaCode(box.containerNumber)}',
           type: SearchResultType.box,
         ));
       }

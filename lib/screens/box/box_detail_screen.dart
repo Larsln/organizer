@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/box.dart';
 import '../../models/box_removal.dart';
 import '../../models/item.dart';
+import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
 import '../../screens/removal/box_removal_dialog.dart';
 import '../../screens/removal/box_return_dialog.dart';
@@ -462,7 +463,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                               ),
                             ),
                             Text(
-                              l.boxNumber(box.containerNumber),
+                              l.boxNumber(containerAlphaCode(box.containerNumber)),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),

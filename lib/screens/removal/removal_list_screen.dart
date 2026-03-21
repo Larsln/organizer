@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/item_removal.dart';
+import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
 import '../../services/removal_service.dart' hide RemovalType;
 import '../../widgets/empty_state.dart';
@@ -195,7 +196,7 @@ class _RemovalCard extends StatelessWidget {
                 InkWell(
                   onTap: onItemTap,
                   child: Text(
-                    removal.itemTitle ?? 'Item #${removal.itemNumber ?? ''}',
+                    removal.itemTitle ?? 'Item ${removal.itemNumber != null ? toAlphaCode(removal.itemNumber!) : ''}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.primary,

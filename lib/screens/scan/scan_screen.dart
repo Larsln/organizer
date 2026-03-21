@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/box.dart';
 import '../../models/cabinet.dart';
+import '../../utils/id_format.dart';
 import '../../models/item.dart';
 import '../../providers/household_provider.dart';
 import '../../services/item_service.dart';
@@ -505,7 +506,7 @@ class _ItemPickerSheet extends StatelessWidget {
           ...items.map(
             (item) => ListTile(
               leading: Text(
-                '#${item.itemNumber}',
+                toAlphaCode(item.itemNumber),
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.bold,

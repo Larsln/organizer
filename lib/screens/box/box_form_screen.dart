@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/box.dart';
 import '../../models/cabinet.dart';
+import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
@@ -69,8 +70,8 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     super.dispose();
   }
 
-  String _cabinetDisplay(Cabinet c) => '#${c.containerNumber} ${c.title}';
-  String _boxDisplay(ItemBox b) => '#${b.containerNumber} ${b.title}';
+  String _cabinetDisplay(Cabinet c) => '${containerAlphaCode(c.containerNumber)} ${c.title}';
+  String _boxDisplay(ItemBox b) => '${containerAlphaCode(b.containerNumber)} ${b.title}';
 
   Future<void> _loadFormData() async {
     final household =
