@@ -8,6 +8,7 @@ import '../models/item.dart';
 import '../screens/removal/box_removal_dialog.dart';
 import '../screens/removal/box_return_dialog.dart';
 import '../screens/removal/removal_dialog.dart';
+import '../screens/removal/return_dialog.dart';
 import '../services/box_removal_service.dart';
 import '../services/removal_service.dart';
 
@@ -302,12 +303,38 @@ class _ItemCardState extends State<ItemCard> {
     }
   }
 
-  void _openRemovalDialog() {
+  Future<void> _openRemovalDialog() async {
+    if (_availableQuantity <= 0) {
+      // All out — show return dialog
+      try {
+        final removals =
+            await _removalService.getRemovalsByItem(widget.item.id);
+        final active = removals.where((r) => !r.isFullyReturned).toList();
+        if (!mounted || active.isEmpty) return;
+
+        showDialog(
+          context: context,
+          builder: (_) => ReturnDialog(
+            itemTitle: widget.item.title,
+            removals: active,
+            onCompleted: () {
+              _loadAvailable();
+              widget.onRemoved?.call();
+            },
+          ),
+        );
+      } catch (_) {}
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (_) => RemovalDialog(
         item: widget.item,
-        onCompleted: widget.onRemoved,
+        onCompleted: () {
+          _loadAvailable();
+          widget.onRemoved?.call();
+        },
       ),
     );
   }
@@ -336,7 +363,9 @@ class _ItemCardState extends State<ItemCard> {
       trailingButton: widget.selected
           ? null
           : IconButton(
-              icon: const Icon(Icons.output),
+              icon: Icon(_availableQuantity <= 0 && !_loadingAvailable
+                  ? Icons.input
+                  : Icons.output),
               onPressed: _openRemovalDialog,
             ),
     );

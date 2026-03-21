@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/item_removal.dart';
-import '../../utils/id_format.dart';
 import '../../services/removal_service.dart';
 
 /// A dialog for returning previously removed items.
+///
+/// Accepts one or more active removals for the same item and shows the
+/// combined total quantity out. On submit it distributes the return across
+/// the underlying removal records.
 class ReturnDialog extends StatefulWidget {
-  final ItemRemoval removal;
+  final String itemTitle;
+  final List<ItemRemoval> removals;
   final VoidCallback? onCompleted;
 
   const ReturnDialog({
     super.key,
-    required this.removal,
+    required this.itemTitle,
+    required this.removals,
     this.onCompleted,
   });
 
@@ -22,15 +28,39 @@ class ReturnDialog extends StatefulWidget {
 
 class _ReturnDialogState extends State<ReturnDialog> {
   final _removalService = RemovalService();
-  late int _quantityToReturn;
+  final _quantityController = TextEditingController();
+  late int _quantity;
   bool _isSubmitting = false;
 
-  int get _maxReturn => widget.removal.quantityOut;
+  int get _totalOut =>
+      widget.removals.fold<int>(0, (sum, r) => sum + r.quantityOut);
 
   @override
   void initState() {
     super.initState();
-    _quantityToReturn = _maxReturn;
+    _quantity = _totalOut;
+    _quantityController.text = _quantity.toString();
+  }
+
+  @override
+  void dispose() {
+    _quantityController.dispose();
+    super.dispose();
+  }
+
+  void _adjustQuantity(int delta) {
+    final newVal = (_quantity + delta).clamp(1, _totalOut);
+    setState(() {
+      _quantity = newVal;
+      _quantityController.text = newVal.toString();
+    });
+  }
+
+  void _onQuantityChanged(String value) {
+    final parsed = int.tryParse(value);
+    if (parsed != null) {
+      setState(() => _quantity = parsed.clamp(1, _totalOut));
+    }
   }
 
   Future<void> _submit() async {
@@ -38,13 +68,23 @@ class _ReturnDialogState extends State<ReturnDialog> {
     setState(() => _isSubmitting = true);
 
     try {
-      final totalReturned =
-          (widget.removal.quantityReturned ?? 0) + _quantityToReturn;
-      await _removalService.returnItem(
-        widget.removal.id,
-        totalReturned,
-        widget.removal.quantityRemoved,
-      );
+      // Distribute the return across removals (oldest first)
+      var remaining = _quantity;
+      final sorted = List<ItemRemoval>.from(widget.removals)
+        ..sort((a, b) => a.removedAt.compareTo(b.removedAt));
+
+      for (final removal in sorted) {
+        if (remaining <= 0) break;
+        final canReturn = removal.quantityOut;
+        final toReturn = remaining < canReturn ? remaining : canReturn;
+        final totalReturned = (removal.quantityReturned ?? 0) + toReturn;
+        await _removalService.returnItem(
+          removal.id,
+          totalReturned,
+          removal.quantityRemoved,
+        );
+        remaining -= toReturn;
+      }
 
       if (mounted) {
         Navigator.of(context).pop();
@@ -64,72 +104,98 @@ class _ReturnDialogState extends State<ReturnDialog> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return AlertDialog(
-      title: Text(l.returnItemTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      title: Row(
         children: [
-          Text(
-            widget.removal.itemTitle ?? 'Item ${widget.removal.itemNumber != null ? toAlphaCode(widget.removal.itemNumber!) : ''}',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+          Expanded(child: Text(l.returnItemTitle)),
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+            visualDensity: VisualDensity.compact,
           ),
-          const SizedBox(height: 8),
-          Text(
-            l.currentlyOut(_maxReturn),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Quantity to return
-          Text(
-            l.quantityToReturn(_quantityToReturn),
-            style: theme.textTheme.labelLarge,
-          ),
-          if (_maxReturn > 1)
-            Slider(
-              value: _quantityToReturn.toDouble(),
-              min: 1,
-              max: _maxReturn.toDouble(),
-              divisions: _maxReturn > 1 ? _maxReturn - 1 : 1,
-              label: _quantityToReturn.toString(),
-              onChanged: (value) {
-                setState(() => _quantityToReturn = value.round());
-              },
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                l.returnedCount(1),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: Text(l.cancel),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Prominent item name
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                widget.itemTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Currently out info
+            Text(
+              l.currentlyOut(_totalOut),
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+
+            // Quantity stepper
+            Row(
+              children: [
+                IconButton.outlined(
+                  onPressed: _quantity > 1 ? () => _adjustQuantity(-1) : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _quantityController,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: _onQuantityChanged,
+                    decoration: const InputDecoration(
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  onPressed:
+                      _quantity < _totalOut ? () => _adjustQuantity(1) : null,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            // Return button
+            FilledButton(
+              onPressed: _isSubmitting ? null : _submit,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l.returnButton),
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: _isSubmitting ? null : _submit,
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(l.returnButton),
-        ),
-      ],
+      ),
+      actions: const [],
     );
   }
 }

@@ -143,12 +143,21 @@ class _RemovalDialogState extends State<RemovalDialog> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.item.title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+            // Prominent item name
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                widget.item.title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
             const SizedBox(height: 20),
@@ -205,14 +214,26 @@ class _RemovalDialogState extends State<RemovalDialog> {
 
             const SizedBox(height: 20),
 
-            // Action buttons
+            // Action buttons side by side
             Row(
               children: [
+                // Permanent: slide to confirm (left)
                 Expanded(
-                  child: FilledButton.tonal(
+                  child: _SlideToConfirm(
+                    enabled: canSubmit,
+                    label: l.removePermanent,
+                    onConfirmed: () => _submit(RemovalType.permanent),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Temporary button (right, amber)
+                Expanded(
+                  child: FilledButton(
                     onPressed: canSubmit ? () => _submit(RemovalType.temporary) : null,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: Colors.amber.shade700,
+                      foregroundColor: Colors.white,
                     ),
                     child: _isSubmitting
                         ? const SizedBox(
@@ -223,30 +244,145 @@ class _RemovalDialogState extends State<RemovalDialog> {
                         : Text(l.removeTemporary),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: canSubmit ? () => _submit(RemovalType.permanent) : null,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: colorScheme.error,
-                      foregroundColor: colorScheme.onError,
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l.removePermanent),
-                  ),
-                ),
               ],
             ),
           ],
         ),
       ),
       actions: const [],
+    );
+  }
+}
+
+/// A slide-to-confirm widget (like iOS "slide to power off" / accept call).
+class _SlideToConfirm extends StatefulWidget {
+  final bool enabled;
+  final String label;
+  final VoidCallback onConfirmed;
+
+  const _SlideToConfirm({
+    required this.enabled,
+    required this.label,
+    required this.onConfirmed,
+  });
+
+  @override
+  State<_SlideToConfirm> createState() => _SlideToConfirmState();
+}
+
+class _SlideToConfirmState extends State<_SlideToConfirm> {
+  double _dragExtent = 0;
+  bool _confirmed = false;
+  final _trackKey = GlobalKey();
+  double? _trackWidth;
+
+  static const double _thumbSize = 40;
+  static const double _trackHeight = 48;
+
+  double get _maxDrag =>
+      (_trackWidth ?? 200) - _thumbSize - 8;
+
+  double get _progress =>
+      _maxDrag > 0 ? (_dragExtent / _maxDrag).clamp(0.0, 1.0) : 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    final box = _trackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      final w = box.size.width;
+      if (w != _trackWidth) {
+        setState(() => _trackWidth = w);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final enabled = widget.enabled && !_confirmed;
+    final progress = _progress;
+
+    return Container(
+      key: _trackKey,
+      height: _trackHeight,
+      decoration: BoxDecoration(
+        color: enabled
+            ? Color.lerp(
+                colorScheme.errorContainer.withValues(alpha: 0.4),
+                colorScheme.error,
+                progress,
+              )
+            : colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(_trackHeight / 2),
+      ),
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          // Label (fades out as thumb slides)
+          Center(
+            child: Opacity(
+              opacity: enabled ? (1.0 - progress * 1.5).clamp(0.0, 1.0) : 0.4,
+              child: Padding(
+                padding: const EdgeInsets.only(left: _thumbSize),
+                child: Text(
+                  widget.label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: enabled
+                        ? colorScheme.onErrorContainer
+                        : colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Draggable thumb
+          Positioned(
+            left: 4 + _dragExtent,
+            child: GestureDetector(
+              onHorizontalDragUpdate: enabled
+                  ? (details) {
+                      _measure();
+                      setState(() {
+                        _dragExtent = (_dragExtent + details.delta.dx)
+                            .clamp(0.0, _maxDrag);
+                      });
+                    }
+                  : null,
+              onHorizontalDragEnd: enabled
+                  ? (details) {
+                      if (_dragExtent >= _maxDrag * 0.85) {
+                        setState(() => _confirmed = true);
+                        widget.onConfirmed();
+                      } else {
+                        setState(() => _dragExtent = 0);
+                      }
+                    }
+                  : null,
+              child: Container(
+                width: _thumbSize,
+                height: _thumbSize - 6,
+                decoration: BoxDecoration(
+                  color: enabled ? colorScheme.error : colorScheme.outline,
+                  borderRadius:
+                      BorderRadius.circular((_thumbSize - 6) / 2),
+                ),
+                child: Icon(
+                  _confirmed ? Icons.check : Icons.chevron_right,
+                  color: colorScheme.onError,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

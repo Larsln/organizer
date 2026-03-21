@@ -446,7 +446,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
   final _removalService = RemovalService();
   final _boxRemovalService = BoxRemovalService();
 
-  List<ItemRemoval> _itemRemovals = [];
+  List<_GroupedItemRemoval> _groupedItems = [];
   List<BoxRemoval> _boxRemovals = [];
   bool _isLoading = true;
   String? _error;
@@ -465,6 +465,26 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     super.dispose();
   }
 
+  List<_GroupedItemRemoval> _groupByItem(List<ItemRemoval> removals) {
+    final map = <String, List<ItemRemoval>>{};
+    for (final r in removals) {
+      map.putIfAbsent(r.itemId, () => []).add(r);
+    }
+    return map.entries.map((e) {
+      final list = e.value;
+      final totalOut = list.fold<int>(0, (sum, r) => sum + r.quantityOut);
+      return _GroupedItemRemoval(
+        itemId: e.key,
+        itemTitle: list.first.itemTitle ?? '',
+        itemNumber: list.first.itemNumber,
+        totalOut: totalOut,
+        removals: list,
+        hasTemporary: list.any((r) => r.removalType == RemovalType.temporary),
+      );
+    }).toList()
+      ..sort((a, b) => a.itemTitle.compareTo(b.itemTitle));
+  }
+
   Future<void> _loadRemovals() async {
     setState(() {
       _isLoading = true;
@@ -477,7 +497,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
       ]);
       if (mounted) {
         setState(() {
-          _itemRemovals = results[0] as List<ItemRemoval>;
+          _groupedItems = _groupByItem(results[0] as List<ItemRemoval>);
           _boxRemovals = results[1] as List<BoxRemoval>;
           _isLoading = false;
         });
@@ -492,11 +512,17 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     }
   }
 
-  void _showReturnDialog(ItemRemoval removal) {
+  void _showReturnDialog(_GroupedItemRemoval group) {
+    final temporaryRemovals = group.removals
+        .where((r) => r.removalType == RemovalType.temporary)
+        .toList();
+    if (temporaryRemovals.isEmpty) return;
+
     showDialog(
       context: context,
-      builder: (ctx) => ReturnDialog(
-        removal: removal,
+      builder: (_) => ReturnDialog(
+        itemTitle: group.itemTitle,
+        removals: temporaryRemovals,
         onCompleted: _loadRemovals,
       ),
     );
@@ -562,7 +588,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
   }
 
   Widget _buildCombinedList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_itemRemovals.isEmpty && _boxRemovals.isEmpty) {
+    if (_groupedItems.isEmpty && _boxRemovals.isEmpty) {
       return _buildEmpty(l, colorScheme, l.noRemovedItems, l.noRemovedItemsSubtitle);
     }
     return RefreshIndicator(
@@ -570,9 +596,10 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ..._itemRemovals.map((r) => _ItemRemovalCard(
-                removal: r,
-                onReturnTap: () => _showReturnDialog(r),
+          ..._groupedItems.map((g) => _GroupedItemRemovalCard(
+                group: g,
+                onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
+                onItemTap: () => context.push('/items/${g.itemId}'),
               )),
           ..._boxRemovals.map((r) => _BoxRemovalCard(
                 removal: r,
@@ -584,17 +611,18 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
   }
 
   Widget _buildItemList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_itemRemovals.isEmpty) {
+    if (_groupedItems.isEmpty) {
       return _buildEmpty(l, colorScheme, l.noRemovedItems, l.noRemovedItemsSubtitle);
     }
     return RefreshIndicator(
       onRefresh: _loadRemovals,
       child: ListView(
         padding: const EdgeInsets.all(16),
-        children: _itemRemovals
-            .map((r) => _ItemRemovalCard(
-                  removal: r,
-                  onReturnTap: () => _showReturnDialog(r),
+        children: _groupedItems
+            .map((g) => _GroupedItemRemovalCard(
+                  group: g,
+                  onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
+                  onItemTap: () => context.push('/items/${g.itemId}'),
                 ))
             .toList(),
       ),
@@ -645,92 +673,107 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
   }
 }
 
-class _ItemRemovalCard extends StatelessWidget {
-  final ItemRemoval removal;
-  final VoidCallback onReturnTap;
+class _GroupedItemRemoval {
+  final String itemId;
+  final String itemTitle;
+  final int? itemNumber;
+  final int totalOut;
+  final List<ItemRemoval> removals;
+  final bool hasTemporary;
 
-  const _ItemRemovalCard({required this.removal, required this.onReturnTap});
+  const _GroupedItemRemoval({
+    required this.itemId,
+    required this.itemTitle,
+    required this.itemNumber,
+    required this.totalOut,
+    required this.removals,
+    required this.hasTemporary,
+  });
+}
+
+class _GroupedItemRemovalCard extends StatelessWidget {
+  final _GroupedItemRemoval group;
+  final VoidCallback? onReturnTap;
+  final VoidCallback onItemTap;
+
+  const _GroupedItemRemovalCard({
+    required this.group,
+    this.onReturnTap,
+    required this.onItemTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isTemporary = removal.removalType == RemovalType.temporary;
+    final accent = Colors.red.shade600;
+    final numberText =
+        group.itemNumber != null ? toAlphaCode(group.itemNumber!) : '?';
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: isTemporary
-                ? colorScheme.primaryContainer
-                : colorScheme.errorContainer,
-            child: Row(
-              children: [
-                Icon(
-                  isTemporary ? Icons.timer : Icons.delete_forever,
-                  size: 16,
-                  color: isTemporary
-                      ? colorScheme.onPrimaryContainer
-                      : colorScheme.onErrorContainer,
+      elevation: 1,
+      child: InkWell(
+        onTap: onItemTap,
+        child: Row(
+          children: [
+            Container(width: 4, height: 64, color: accent),
+            const SizedBox(width: 10),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color: accent.withValues(alpha: 0.4), width: 1.5),
+              ),
+              child: Text(
+                numberText,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  isTemporary ? l.removalTypeTemporary : l.removalTypePermanent,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: isTemporary
-                        ? colorScheme.onPrimaryContainer
-                        : colorScheme.onErrorContainer,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
-                  onTap: () => context.push('/items/${removal.itemId}'),
-                  child: Text(
-                    removal.itemTitle ?? 'Item ${removal.itemNumber != null ? toAlphaCode(removal.itemNumber!) : ''}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.primary,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      group.itemTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l.quantityOut(group.totalOut),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(l.quantityOut(removal.quantityOut),
-                    style: theme.textTheme.bodySmall),
-                if (removal.reason != null && removal.reason!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(l.reasonPrefix(removal.reason!),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colorScheme.onSurfaceVariant)),
-                ],
-                if (isTemporary && !removal.isFullyReturned) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: onReturnTap,
-                      icon: const Icon(Icons.assignment_return, size: 18),
-                      label: Text(l.returnButton),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-        ],
+            if (onReturnTap != null)
+              IconButton(
+                icon: const Icon(Icons.input),
+                onPressed: onReturnTap,
+              ),
+            if (onReturnTap == null) ...[
+              const Icon(Icons.chevron_right, size: 20),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
       ),
     );
   }

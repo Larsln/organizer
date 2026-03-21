@@ -12,6 +12,7 @@ import '../../services/removal_service.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
 import '../removal/removal_dialog.dart';
+import '../removal/return_dialog.dart';
 import 'correct_quantity_dialog.dart';
 import 'package:organizer/l10n/app_localizations.dart';
 
@@ -140,13 +141,34 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     );
   }
 
-  void _showRemovalDialog() {
+  void _showRemovalDialog() async {
     if (_item == null) return;
+    final available = _item!.quantity - _quantityOut;
+
+    if (available <= 0) {
+      // All out — show return dialog
+      try {
+        final removals =
+            await _removalService.getRemovalsByItem(_item!.id);
+        final active = removals.where((r) => !r.isFullyReturned).toList();
+        if (!mounted || active.isEmpty) return;
+        showDialog(
+          context: context,
+          builder: (_) => ReturnDialog(
+            itemTitle: _item!.title,
+            removals: active,
+            onCompleted: _loadItem,
+          ),
+        );
+      } catch (_) {}
+      return;
+    }
+
     showDialog(
       context: context,
-      builder: (ctx) => RemovalDialog(
+      builder: (_) => RemovalDialog(
         item: _item!,
-        onCompleted: () => _loadItem(),
+        onCompleted: _loadItem,
       ),
     );
   }
@@ -302,11 +324,17 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 2,
-                      child: FilledButton.icon(
-                        onPressed: _showRemovalDialog,
-                        icon: const Icon(Icons.output),
-                        label: Text(l.removeItem),
-                      ),
+                      child: _quantityOut >= item.quantity
+                          ? FilledButton.icon(
+                              onPressed: _showRemovalDialog,
+                              icon: const Icon(Icons.input),
+                              label: Text(l.returnButton),
+                            )
+                          : FilledButton.icon(
+                              onPressed: _showRemovalDialog,
+                              icon: const Icon(Icons.output),
+                              label: Text(l.removeItem),
+                            ),
                     ),
                   ],
                 ),
