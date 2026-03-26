@@ -3,12 +3,14 @@ import '../models/models.dart';
 import '../services/cabinet_service.dart';
 import '../services/box_service.dart';
 import '../services/item_service.dart';
-import '../services/removal_service.dart' hide RemovalType;
+import '../services/item_location_service.dart';
+import '../services/removal_service.dart';
 
 class InventoryProvider extends ChangeNotifier {
   final CabinetService _cabinetService = CabinetService();
   final BoxService _boxService = BoxService();
   final ItemService _itemService = ItemService();
+  final ItemLocationService _locationService = ItemLocationService();
   final RemovalService _removalService = RemovalService();
 
   String? _currentHouseholdId;
@@ -89,8 +91,8 @@ class InventoryProvider extends ChangeNotifier {
       final cabinet = await _cabinetService.createCabinet(
         _currentHouseholdId!,
         title,
-        description: description,
-        location: location,
+        description: description ?? '',
+        location: location ?? '',
       );
       _cabinets.add(cabinet);
       _error = null;
@@ -208,9 +210,9 @@ class InventoryProvider extends ChangeNotifier {
         title,
         cabinetId: cabinetId,
         parentBoxId: parentBoxId,
-        categories: categories,
-        description: description,
-        color: color,
+        categoryNames: categories ?? [],
+        description: description ?? '',
+        color: color ?? '',
       );
       _boxes.add(box);
       _error = null;
@@ -239,7 +241,7 @@ class InventoryProvider extends ChangeNotifier {
         title: title,
         cabinetId: cabinetId,
         parentBoxId: parentBoxId,
-        categories: categories,
+        categoryNames: categories,
         description: description,
         color: color,
       );
@@ -285,12 +287,8 @@ class InventoryProvider extends ChangeNotifier {
   }
 
   Future<List<Item>> getItemsByCabinet(String cabinetId) async {
-    if (_currentHouseholdId == null) return [];
     try {
-      return await _itemService.getItems(
-        _currentHouseholdId!,
-        cabinetId: cabinetId,
-      );
+      return await _locationService.getDistributedItemsAtCabinet(cabinetId);
     } catch (e) {
       _error = 'Failed to load items: $e';
       notifyListeners();
@@ -299,12 +297,8 @@ class InventoryProvider extends ChangeNotifier {
   }
 
   Future<List<Item>> getItemsByBox(String boxId) async {
-    if (_currentHouseholdId == null) return [];
     try {
-      return await _itemService.getItems(
-        _currentHouseholdId!,
-        boxId: boxId,
-      );
+      return await _locationService.getDistributedItemsAtBox(boxId);
     } catch (e) {
       _error = 'Failed to load items: $e';
       notifyListeners();
@@ -337,16 +331,16 @@ class InventoryProvider extends ChangeNotifier {
     required String title,
     String? boxId,
     String? cabinetId,
-    String? description,
-    String? category,
-    List<String>? tags,
-    int? quantity,
-    String? color,
+    String description = '',
+    List<String> categoryNames = const [],
+    List<String> tagNames = const [],
+    int quantity = 1,
+    String color = '',
     DateTime? purchaseDate,
     double? purchasePrice,
     String? purchaseCurrency,
     DateTime? warrantyUntil,
-    String? notes,
+    String notes = '',
   }) async {
     if (_currentHouseholdId == null) return null;
     _setLoading(true);
@@ -357,8 +351,8 @@ class InventoryProvider extends ChangeNotifier {
         boxId: boxId,
         cabinetId: cabinetId,
         description: description,
-        category: category,
-        tags: tags,
+        categoryNames: categoryNames,
+        tagNames: tagNames,
         quantity: quantity,
         color: color,
         purchaseDate: purchaseDate,
@@ -544,31 +538,25 @@ class InventoryProvider extends ChangeNotifier {
     }
   }
 
-  Future<ItemRemoval?> returnItem({
+  Future<bool> returnItem({
     required String removalId,
     required int quantityReturned,
   }) async {
     _setLoading(true);
     try {
-      final original = _activeRemovals.firstWhere((r) => r.id == removalId);
-      final removal = await _removalService.returnItem(
-        removalId,
-        quantityReturned,
-        original.quantityRemoved,
-      );
-      if (removal.isFullyReturned) {
-        _activeRemovals.removeWhere((r) => r.id == removalId);
-      } else {
-        final index = _activeRemovals.indexWhere((r) => r.id == removalId);
-        if (index >= 0) _activeRemovals[index] = removal;
+      await _removalService.returnItem(removalId, quantityReturned);
+      // Reload active removals to reflect the change
+      if (_currentHouseholdId != null) {
+        _activeRemovals =
+            await _removalService.getActiveRemovals(_currentHouseholdId!);
       }
       _error = null;
       _setLoading(false);
-      return removal;
+      return true;
     } catch (e) {
       _error = 'Failed to return items: $e';
       _setLoading(false);
-      return null;
+      return false;
     }
   }
 

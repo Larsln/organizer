@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/box.dart';
-import '../models/cabinet.dart';
-import '../models/item.dart';
 import '../utils/id_format.dart';
 import '../providers/household_provider.dart';
 
@@ -127,11 +124,12 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           .limit(5);
 
       for (final row in (cabinetRows as List)) {
-        final cabinet = Cabinet.fromJson(row);
+        final loc = (row['location'] as String?) ?? '';
+        final cn = (row['container_number'] as String?) ?? '';
         results.add(SearchResult(
-          id: cabinet.id,
-          title: cabinet.title,
-          subtitle: cabinet.location ?? 'Cabinet ${containerAlphaCode(cabinet.containerNumber)}',
+          id: row['id'] as String,
+          title: row['title'] as String,
+          subtitle: loc.isNotEmpty ? loc : 'Cabinet ${containerAlphaCode(cn)}',
           type: SearchResultType.cabinet,
         ));
       }
@@ -145,11 +143,12 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           .limit(5);
 
       for (final row in (boxRows as List)) {
-        final box = ItemBox.fromJson(row);
+        final desc = (row['description'] as String?) ?? '';
+        final cn = (row['container_number'] as String?) ?? '';
         results.add(SearchResult(
-          id: box.id,
-          title: box.title,
-          subtitle: box.category ?? 'Box ${containerAlphaCode(box.containerNumber)}',
+          id: row['id'] as String,
+          title: row['title'] as String,
+          subtitle: desc.isNotEmpty ? desc : 'Box ${containerAlphaCode(cn)}',
           type: SearchResultType.box,
         ));
       }
@@ -163,11 +162,11 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           .limit(10);
 
       for (final row in (itemRows as List)) {
-        final item = Item.fromJson(row);
+        final desc = (row['description'] as String?) ?? '';
         results.add(SearchResult(
-          id: item.id,
-          title: item.title,
-          subtitle: item.category ?? item.description,
+          id: row['id'] as String,
+          title: row['title'] as String,
+          subtitle: desc.isNotEmpty ? desc : null,
           type: SearchResultType.item,
         ));
       }

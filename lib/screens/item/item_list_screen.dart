@@ -59,8 +59,8 @@ class _ItemListScreenState extends State<ItemListScreen> {
       final items = await _itemService.getItems(household.id);
       final categories = <String>{};
       for (final item in items) {
-        if (item.category != null && item.category!.isNotEmpty) {
-          categories.add(item.category!);
+        for (final c in item.categories) {
+          if (c.isNotEmpty) categories.add(c);
         }
       }
 
@@ -97,14 +97,14 @@ class _ItemListScreenState extends State<ItemListScreen> {
       items = items.where((item) {
         if (asNumber != null && item.itemNumber == asNumber) return true;
         return item.title.toLowerCase().contains(query) ||
-            (item.description?.toLowerCase().contains(query) ?? false) ||
+            item.description.toLowerCase().contains(query) ||
             item.tags.any((tag) => tag.toLowerCase().contains(query));
       }).toList();
     }
 
     // Filter by category
     if (_selectedCategory != null) {
-      items = items.where((item) => item.category == _selectedCategory).toList();
+      items = items.where((item) => item.categories.contains(_selectedCategory)).toList();
     }
 
     setState(() => _filteredItems = items);

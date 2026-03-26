@@ -6,6 +6,7 @@ import '../../models/cabinet.dart';
 import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/entity_card.dart';
@@ -22,6 +23,7 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
   final _cabinetService = CabinetService();
   final _boxService = BoxService();
   final _itemService = ItemService();
+  final _locationService = ItemLocationService();
   List<Cabinet> _cabinets = [];
   bool _isLoading = true;
   String? _error;
@@ -115,7 +117,7 @@ class _CabinetListScreenState extends State<CabinetListScreen> {
 
     for (final id in _selected) {
       final boxes = await _boxService.getBoxes(household.id, cabinetId: id);
-      final items = await _itemService.getItems(household.id, cabinetId: id);
+      final items = await _locationService.getDistributedItemsAtCabinet(id);
       totalBoxes += boxes.length;
       totalItems += items.length;
       contentMap[id] = (boxIds: boxes.map((b) => b.id).toList(), itemCount: items.length);

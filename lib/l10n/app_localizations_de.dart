@@ -839,6 +839,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Gegenstand konnte nicht zurückgegeben werden.';
 
   @override
+  String get returnToNewLocation => 'An anderen Ort zurücklegen';
+
+  @override
+  String get itemLocationsTitle => 'Standorte';
+
+  @override
+  String get locationLoose => 'Lose (kein Behälter)';
+
+  @override
+  String locationQuantityAt(int count, String location) {
+    return '$count× bei $location';
+  }
+
+  @override
   String get scanCode => 'Code scannen';
 
   @override
@@ -1008,5 +1022,40 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String deleteCategoryConfirm(String name) {
     return '\"$name\" wirklich löschen? Die Kategorie wird auch von allen Schränken, Kisten und Gegenständen entfernt.';
+  }
+
+  @override
+  String get tabCabinets => 'Schränke';
+
+  @override
+  String get tabFreeBoxes => 'Kisten';
+
+  @override
+  String get tabFreeItems => 'Gegenstände';
+
+  @override
+  String get noFreeBoxes => 'Keine freien Kisten';
+
+  @override
+  String get noFreeBoxesSubtitle =>
+      'Alle Kisten sind in Schränken oder anderen Kisten.';
+
+  @override
+  String get noFreeItems => 'Keine freien Gegenstände';
+
+  @override
+  String get noFreeItemsSubtitle =>
+      'Alle Gegenstände sind in Schränken oder Kisten.';
+
+  @override
+  String get selectSourceLocation => 'Entfernen von';
+
+  @override
+  String get itemIsFree =>
+      'Dieser Gegenstand befindet sich in keinem Behälter.';
+
+  @override
+  String removalFromLocation(String location) {
+    return 'von $location';
   }
 }

@@ -824,6 +824,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToReturnItem => 'Failed to return item.';
 
   @override
+  String get returnToNewLocation => 'Return to different location';
+
+  @override
+  String get itemLocationsTitle => 'Locations';
+
+  @override
+  String get locationLoose => 'Loose (no container)';
+
+  @override
+  String locationQuantityAt(int count, String location) {
+    return '$count× at $location';
+  }
+
+  @override
   String get scanCode => 'Scan Code';
 
   @override
@@ -991,5 +1005,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String deleteCategoryConfirm(String name) {
     return 'Really delete \"$name\"? The category will also be removed from all cabinets, boxes, and items.';
+  }
+
+  @override
+  String get tabCabinets => 'Cabinets';
+
+  @override
+  String get tabFreeBoxes => 'Boxes';
+
+  @override
+  String get tabFreeItems => 'Items';
+
+  @override
+  String get noFreeBoxes => 'No free boxes';
+
+  @override
+  String get noFreeBoxesSubtitle =>
+      'All boxes are inside cabinets or other boxes.';
+
+  @override
+  String get noFreeItems => 'No free items';
+
+  @override
+  String get noFreeItemsSubtitle => 'All items are inside cabinets or boxes.';
+
+  @override
+  String get selectSourceLocation => 'Remove from';
+
+  @override
+  String get itemIsFree => 'This item is not stored in a container.';
+
+  @override
+  String removalFromLocation(String location) {
+    return 'from $location';
   }
 }

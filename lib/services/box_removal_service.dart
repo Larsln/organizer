@@ -14,32 +14,41 @@ class BoxRemovalService {
     String? fromParentBoxId,
     String? reason,
   }) async {
+    // 1. Insert removal record
     final data = await _client
         .from('box_removals')
         .insert({
           'box_id': boxId,
           'household_id': householdId,
-          'from_cabinet_id': fromCabinetId,
-          'from_parent_box_id': fromParentBoxId,
-          'reason': reason,
+          'reason': reason ?? '',
           'removed_by': _userId,
         })
         .select()
         .single();
+    final removalId = data['id'] as String;
+
+    // 2. Insert source
+    if (fromCabinetId != null) {
+      await _client.from('box_removal_source_cabinet').insert({
+        'removal_id': removalId,
+        'cabinet_id': fromCabinetId,
+      });
+    } else if (fromParentBoxId != null) {
+      await _client.from('box_removal_source_box').insert({
+        'removal_id': removalId,
+        'parent_box_id': fromParentBoxId,
+      });
+    }
+
     return BoxRemoval.fromJson(data);
   }
 
-  Future<BoxRemoval> returnBox(String removalId) async {
-    final data = await _client
-        .from('box_removals')
-        .update({
-          'returned_at': DateTime.now().toUtc().toIso8601String(),
-          'returned_by': _userId,
-        })
-        .eq('id', removalId)
-        .select()
-        .single();
-    return BoxRemoval.fromJson(data);
+  /// Marks a box removal as returned by inserting into box_returns.
+  Future<void> returnBox(String removalId) async {
+    await _client.from('box_returns').insert({
+      'removal_id': removalId,
+      'returned_by': _userId,
+    });
   }
 
   Future<List<BoxRemoval>> getActiveBoxRemovals(String householdId) async {

@@ -156,10 +156,10 @@ class HouseholdService {
   Future<void> declineInvitation(String invitationId) async {
     await _client
         .from('household_invitations')
-        .update({
-          'status': 'declined',
-          'responded_at': DateTime.now().toUtc().toIso8601String(),
-        })
+        .update({'status': 'declined'})
         .eq('id', invitationId);
+    await _client.from('invitation_responses').insert({
+      'invitation_id': invitationId,
+    });
   }
 }

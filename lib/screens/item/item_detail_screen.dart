@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/item.dart';
+import '../../models/item_location.dart';
 import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
 import '../../widgets/qr_code_widget.dart';
@@ -29,8 +31,11 @@ class ItemDetailScreen extends StatefulWidget {
 class _ItemDetailScreenState extends State<ItemDetailScreen> {
   final _itemService = ItemService();
   final _removalService = RemovalService();
+  final _locationService = ItemLocationService();
   Item? _item;
   int _quantityOut = 0;
+  List<ItemLocation> _locations = [];
+  Map<String, int> _locationOut = {}; // locationId → quantity out
   bool _isLoading = true;
   String? _error;
 
@@ -50,11 +55,27 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       final results = await Future.wait([
         _itemService.getItem(widget.itemId),
         _removalService.getQuantityOut(widget.itemId),
+        _locationService.getLocations(widget.itemId),
       ]);
+      final locations = results[2] as List<ItemLocation>;
+      // Load per-location quantity out in parallel
+      final outFutures = locations.map((loc) =>
+          _removalService.getQuantityOutAtLocation(
+            widget.itemId,
+            cabinetId: loc.cabinetId,
+            boxId: loc.boxId,
+          ));
+      final outValues = await Future.wait(outFutures);
+      final locOut = <String, int>{};
+      for (var i = 0; i < locations.length; i++) {
+        locOut[locations[i].id] = outValues[i];
+      }
       if (mounted) {
         setState(() {
           _item = results[0] as Item;
           _quantityOut = results[1] as int;
+          _locations = locations;
+          _locationOut = locOut;
           _isLoading = false;
         });
       }
@@ -156,7 +177,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         showDialog(
           context: context,
           builder: (_) => ReturnDialog(
-            itemTitle: _item!.title,
+            item: _item!,
             removals: active,
             onCompleted: _loadItem,
           ),
@@ -165,21 +186,29 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       return;
     }
 
-    showDialog(
+    final result = await showDialog<Object>(
       context: context,
       builder: (_) => RemovalDialog(
         item: _item!,
         onCompleted: _loadItem,
       ),
     );
+
+    // If the user chose "Verschieben", open the move dialog
+    if (result is MoveRequest && mounted) {
+      _showMoveDialog(quantity: result.quantity);
+    }
   }
 
-  void _showMoveDialog() {
+  void _showMoveDialog({int? quantity}) {
     if (_item == null) return;
+    final available = _item!.quantity - _quantityOut;
     showDialog(
       context: context,
       builder: (_) => MoveItemDialog(
         item: _item!,
+        initialQuantity: quantity,
+        maxQuantity: available > 0 ? available : null,
         onMoved: _loadItem,
       ),
     );
@@ -225,9 +254,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               if (count == null || count <= 0) return;
               Navigator.of(ctx).pop();
               try {
-                await _itemService.updateItem(
+                await _locationService.adjustPrimaryQuantity(
                   widget.itemId,
-                  {'quantity': _item!.quantity + count},
+                  count,
                 );
                 if (mounted) {
                   _loadItem();
@@ -269,11 +298,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         backgroundColor: item != null ? accentColor.withAlpha(30) : null,
         actions: [
           if (item != null) ...[
-            IconButton(
-              icon: const Icon(Icons.drive_file_move_outline),
-              tooltip: l.moveItem,
-              onPressed: _showMoveDialog,
-            ),
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'edit') {
@@ -463,10 +487,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                         ],
 
                         // Description
-                        if (item.description != null &&
-                            item.description!.isNotEmpty) ...[
+                        if (item.description.isNotEmpty) ...[
                           const SizedBox(height: 12),
-                          Text(item.description!,
+                          Text(item.description,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               )),
@@ -500,6 +523,142 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     ),
                   ),
                 ),
+              // Locations card (only when item is distributed)
+              if (_locations.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.place_outlined,
+                                size: 18, color: accentColor),
+                            const SizedBox(width: 8),
+                            Text(
+                              l.itemLocationsTitle,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        ..._locations.map((loc) {
+                          final String locationName;
+                          final String? code;
+                          final IconData icon;
+                          String? route;
+                          if (loc.cabinetId != null &&
+                              loc.cabinetTitle != null) {
+                            code = loc.cabinetContainerNumber != null
+                                ? containerAlphaCode(
+                                    loc.cabinetContainerNumber!)
+                                : null;
+                            locationName = loc.cabinetTitle!;
+                            icon = Icons.kitchen;
+                            route = '/cabinets/${loc.cabinetId}';
+                          } else if (loc.boxId != null &&
+                              loc.boxTitle != null) {
+                            code = loc.boxContainerNumber != null
+                                ? containerAlphaCode(
+                                    loc.boxContainerNumber!)
+                                : null;
+                            locationName = loc.boxTitle!;
+                            icon = Icons.inventory_2;
+                            route = '/boxes/${loc.boxId}';
+                          } else {
+                            code = null;
+                            locationName = l.locationLoose;
+                            icon = Icons.help_outline;
+                          }
+
+                          final out = _locationOut[loc.id] ?? 0;
+                          final locAvailable =
+                              (loc.quantity - out).clamp(0, loc.quantity);
+                          final Color locColor;
+                          if (locAvailable == 0) {
+                            locColor = Colors.red.shade600;
+                          } else if (locAvailable >= loc.quantity) {
+                            locColor = Colors.green.shade600;
+                          } else {
+                            locColor = Colors.orange.shade600;
+                          }
+
+                          return InkWell(
+                            onTap: route != null
+                                ? () async {
+                                    await context.push(route!);
+                                    _loadItem();
+                                  }
+                                : null,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 6, horizontal: 4),
+                              child: Row(
+                                children: [
+                                  Icon(icon,
+                                      size: 16,
+                                      color: locColor),
+                                  const SizedBox(width: 8),
+                                  if (code != null) ...[
+                                    Container(
+                                      padding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme
+                                            .secondaryContainer,
+                                        borderRadius:
+                                            BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        code,
+                                        style: theme
+                                            .textTheme.labelSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme
+                                              .onSecondaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Expanded(
+                                    child: Text(locationName,
+                                        style: theme
+                                            .textTheme.bodyMedium),
+                                  ),
+                                  Text(
+                                    '$locAvailable/${loc.quantity}',
+                                    style: theme.textTheme.titleSmall
+                                        ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: locColor,
+                                    ),
+                                  ),
+                                  if (route != null) ...[
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.chevron_right,
+                                        size: 16,
+                                        color: theme.colorScheme
+                                            .onSurfaceVariant),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               ],
             ),
           ),

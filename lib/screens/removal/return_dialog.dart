@@ -1,23 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/box.dart';
+import '../../models/cabinet.dart';
+import '../../models/item.dart';
 import '../../models/item_removal.dart';
+import '../../utils/id_format.dart';
+import '../../providers/household_provider.dart';
+import '../../services/box_service.dart';
+import '../../services/cabinet_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/removal_service.dart';
+import '../../widgets/qr_code_widget.dart';
+import '../../widgets/qr_scan_sheet.dart';
+
+enum _LocationType { cabinet, box }
 
 /// A dialog for returning previously removed items.
 ///
 /// Accepts one or more active removals for the same item and shows the
 /// combined total quantity out. On submit it distributes the return across
-/// the underlying removal records.
+/// the underlying removal records. Optionally allows choosing a different
+/// cabinet/box to return the items to.
 class ReturnDialog extends StatefulWidget {
-  final String itemTitle;
+  final Item item;
   final List<ItemRemoval> removals;
   final VoidCallback? onCompleted;
 
   const ReturnDialog({
     super.key,
-    required this.itemTitle,
+    required this.item,
     required this.removals,
     this.onCompleted,
   });
@@ -28,9 +42,27 @@ class ReturnDialog extends StatefulWidget {
 
 class _ReturnDialogState extends State<ReturnDialog> {
   final _removalService = RemovalService();
+  final _cabinetService = CabinetService();
+  final _boxService = BoxService();
+  final _locationService = ItemLocationService();
+
   final _quantityController = TextEditingController();
+  final _cabinetController = TextEditingController();
+  final _boxController = TextEditingController();
+  final _cabinetFocusNode = FocusNode();
+  final _boxFocusNode = FocusNode();
+
   late int _quantity;
   bool _isSubmitting = false;
+
+  // Location picker state
+  bool _changeLocation = false;
+  _LocationType _locationType = _LocationType.cabinet;
+  String? _selectedCabinetId;
+  String? _selectedBoxId;
+  List<Cabinet> _cabinets = [];
+  List<ItemBox> _boxes = [];
+  bool _loadingLocations = true;
 
   int get _totalOut =>
       widget.removals.fold<int>(0, (sum, r) => sum + r.quantityOut);
@@ -40,13 +72,149 @@ class _ReturnDialogState extends State<ReturnDialog> {
     super.initState();
     _quantity = _totalOut;
     _quantityController.text = _quantity.toString();
+    _selectedCabinetId = widget.item.cabinetId;
+    _selectedBoxId = widget.item.boxId;
+    if (widget.item.boxId != null) {
+      _locationType = _LocationType.box;
+    }
+    _loadLocations();
   }
 
   @override
   void dispose() {
     _quantityController.dispose();
+    _cabinetController.dispose();
+    _boxController.dispose();
+    _cabinetFocusNode.dispose();
+    _boxFocusNode.dispose();
     super.dispose();
   }
+
+  String _cabinetDisplay(Cabinet c) =>
+      '${containerAlphaCode(c.containerNumber)} ${c.title}';
+  String _boxDisplay(ItemBox b) =>
+      '${containerAlphaCode(b.containerNumber)} ${b.title}';
+
+  Future<void> _loadLocations() async {
+    final household =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    if (household == null) return;
+
+    try {
+      final results = await Future.wait([
+        _cabinetService.getCabinets(household.id),
+        _boxService.getBoxes(household.id),
+      ]);
+      if (mounted) {
+        setState(() {
+          _cabinets = results[0] as List<Cabinet>;
+          _boxes = results[1] as List<ItemBox>;
+          _loadingLocations = false;
+        });
+        if (_selectedCabinetId != null) {
+          final cab =
+              _cabinets.where((c) => c.id == _selectedCabinetId).firstOrNull;
+          if (cab != null) _cabinetController.text = _cabinetDisplay(cab);
+        }
+        if (_selectedBoxId != null) {
+          final box =
+              _boxes.where((b) => b.id == _selectedBoxId).firstOrNull;
+          if (box != null) _boxController.text = _boxDisplay(box);
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingLocations = false);
+    }
+  }
+
+  void _selectCabinet(Cabinet cabinet) {
+    _cabinetController.text = _cabinetDisplay(cabinet);
+    setState(() {
+      _selectedCabinetId = cabinet.id;
+      _selectedBoxId = null;
+    });
+  }
+
+  void _clearCabinet() {
+    _cabinetController.clear();
+    setState(() => _selectedCabinetId = null);
+  }
+
+  void _selectBox(ItemBox box) {
+    _boxController.text = _boxDisplay(box);
+    setState(() {
+      _selectedBoxId = box.id;
+      _selectedCabinetId = null;
+    });
+  }
+
+  void _clearBox() {
+    _boxController.clear();
+    setState(() => _selectedBoxId = null);
+  }
+
+  void _switchLocationType(_LocationType type) {
+    setState(() {
+      _locationType = type;
+      if (type == _LocationType.cabinet) {
+        _selectedBoxId = null;
+        _boxController.clear();
+      } else {
+        _selectedCabinetId = null;
+        _cabinetController.clear();
+      }
+    });
+  }
+
+  Future<void> _scanForCabinet() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.cabinet) {
+      final match = _cabinets
+          .where((c) =>
+              c.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectCabinet(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
+  Future<void> _scanForBox() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.box) {
+      final match = _boxes
+          .where((b) =>
+              b.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectBox(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
+  bool get _locationChanged =>
+      _selectedCabinetId != widget.item.cabinetId ||
+      _selectedBoxId != widget.item.boxId;
 
   void _adjustQuantity(int delta) {
     final newVal = (_quantity + delta).clamp(1, _totalOut);
@@ -77,13 +245,35 @@ class _ReturnDialogState extends State<ReturnDialog> {
         if (remaining <= 0) break;
         final canReturn = removal.quantityOut;
         final toReturn = remaining < canReturn ? remaining : canReturn;
-        final totalReturned = (removal.quantityReturned ?? 0) + toReturn;
-        await _removalService.returnItem(
-          removal.id,
-          totalReturned,
-          removal.quantityRemoved,
-        );
+        await _removalService.returnItem(removal.id, toReturn);
         remaining -= toReturn;
+      }
+
+      // Handle location change if requested
+      if (_changeLocation && _locationChanged) {
+        final availableAtOriginal = widget.item.quantity - _totalOut;
+        final remainingOutAfterReturn = _totalOut - _quantity;
+        final stayAtOriginal = availableAtOriginal + remainingOutAfterReturn;
+
+        if (stayAtOriginal > 0) {
+          // Some items stay at original → distribute via item_locations
+          await _locationService.movePartial(
+            widget.item,
+            _quantity,
+            toCabinetId: _selectedCabinetId,
+            toBoxId: _selectedBoxId,
+          );
+        } else {
+          // Nothing stays at original → move the whole item
+          // (DB triggers sync items.cabinet_id/box_id and items.quantity)
+          await _locationService.deleteAllForItem(widget.item.id);
+          await _locationService.addLocation(
+            itemId: widget.item.id,
+            cabinetId: _selectedCabinetId,
+            boxId: _selectedBoxId,
+            quantity: widget.item.quantity,
+          );
+        }
       }
 
       if (mounted) {
@@ -130,7 +320,7 @@ class _ReturnDialogState extends State<ReturnDialog> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                widget.itemTitle,
+                widget.item.title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -176,6 +366,150 @@ class _ReturnDialogState extends State<ReturnDialog> {
               ],
             ),
 
+            const SizedBox(height: 16),
+
+            // Toggle for changing return location
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                l.returnToNewLocation,
+                style: theme.textTheme.bodyMedium,
+              ),
+              value: _changeLocation,
+              onChanged: _isSubmitting
+                  ? null
+                  : (val) => setState(() => _changeLocation = val),
+            ),
+
+            // Location picker (shown when changing location)
+            if (_changeLocation) ...[
+              if (_loadingLocations)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(),
+                )
+              else ...[
+                const SizedBox(height: 8),
+                SegmentedButton<_LocationType>(
+                  segments: [
+                    ButtonSegment(
+                      value: _LocationType.cabinet,
+                      label: Text(l.cabinetsTitle),
+                      icon: const Icon(Icons.kitchen),
+                    ),
+                    ButtonSegment(
+                      value: _LocationType.box,
+                      label: Text(l.boxesTitle),
+                      icon: const Icon(Icons.inventory_2),
+                    ),
+                  ],
+                  selected: {_locationType},
+                  onSelectionChanged: (s) => _switchLocationType(s.first),
+                ),
+                const SizedBox(height: 12),
+                if (_locationType == _LocationType.cabinet)
+                  RawAutocomplete<Cabinet>(
+                    textEditingController: _cabinetController,
+                    focusNode: _cabinetFocusNode,
+                    displayStringForOption: _cabinetDisplay,
+                    optionsBuilder: (textEditingValue) {
+                      final q = textEditingValue.text.toUpperCase();
+                      if (q.isEmpty) return _cabinets;
+                      return _cabinets.where((c) =>
+                          c.containerNumber.toUpperCase().contains(q) ||
+                          c.title.toUpperCase().contains(q));
+                    },
+                    onSelected: _selectCabinet,
+                    fieldViewBuilder:
+                        (ctx, controller, focusNode, onSubmitted) {
+                      return TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: InputDecoration(
+                          labelText: l.cabinetOptionalLabel,
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.kitchen),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_selectedCabinetId != null)
+                                IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: _clearCabinet,
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.qr_code_scanner),
+                                onPressed: _scanForCabinet,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    optionsViewBuilder: (ctx, onSelected, options) {
+                      return _OptionsDropdown<Cabinet>(
+                        options: options,
+                        onSelected: onSelected,
+                        numberOf: (c) =>
+                            containerAlphaCode(c.containerNumber),
+                        titleOf: (c) => c.title,
+                        theme: theme,
+                      );
+                    },
+                  )
+                else
+                  RawAutocomplete<ItemBox>(
+                    textEditingController: _boxController,
+                    focusNode: _boxFocusNode,
+                    displayStringForOption: _boxDisplay,
+                    optionsBuilder: (textEditingValue) {
+                      final q = textEditingValue.text.toUpperCase();
+                      if (q.isEmpty) return _boxes;
+                      return _boxes.where((b) =>
+                          b.containerNumber.toUpperCase().contains(q) ||
+                          b.title.toUpperCase().contains(q));
+                    },
+                    onSelected: _selectBox,
+                    fieldViewBuilder:
+                        (ctx, controller, focusNode, onSubmitted) {
+                      return TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: InputDecoration(
+                          labelText: l.boxOptionalLabel,
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.inventory_2),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_selectedBoxId != null)
+                                IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: _clearBox,
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.qr_code_scanner),
+                                onPressed: _scanForBox,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    optionsViewBuilder: (ctx, onSelected, options) {
+                      return _OptionsDropdown<ItemBox>(
+                        options: options,
+                        onSelected: onSelected,
+                        numberOf: (b) =>
+                            containerAlphaCode(b.containerNumber),
+                        titleOf: (b) => b.title,
+                        theme: theme,
+                      );
+                    },
+                  ),
+              ],
+            ],
+
             const SizedBox(height: 20),
 
             // Return button
@@ -196,6 +530,58 @@ class _ReturnDialogState extends State<ReturnDialog> {
         ),
       ),
       actions: const [],
+    );
+  }
+}
+
+class _OptionsDropdown<T extends Object> extends StatelessWidget {
+  final Iterable<T> options;
+  final AutocompleteOnSelected<T> onSelected;
+  final String Function(T) numberOf;
+  final String Function(T) titleOf;
+  final ThemeData theme;
+
+  const _OptionsDropdown({
+    required this.options,
+    required this.onSelected,
+    required this.numberOf,
+    required this.titleOf,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: 200,
+            maxWidth: MediaQuery.sizeOf(context).width - 32,
+          ),
+          child: ListView.builder(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            itemCount: options.length,
+            itemBuilder: (ctx, i) {
+              final item = options.elementAt(i);
+              return ListTile(
+                leading: Text(
+                  numberOf(item),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                title: Text(titleOf(item)),
+                onTap: () => onSelected(item),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

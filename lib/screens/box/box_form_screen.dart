@@ -88,7 +88,7 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
         final box = await _boxService.getBox(widget.boxId!);
         _titleController.text = box.title;
         _selectedCategories = List.from(box.categories);
-        _descriptionController.text = box.description ?? '';
+        _descriptionController.text = box.description;
         _selectedCabinetId = box.cabinetId;
         _selectedParentBoxId = box.parentBoxId;
         if (box.parentBoxId != null) _locationIsCabinet = false;
@@ -241,10 +241,8 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
           title: _titleController.text.trim(),
           cabinetId: _selectedCabinetId,
           parentBoxId: _selectedParentBoxId,
-          categories: _selectedCategories,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
+          categoryNames: _selectedCategories,
+          description: _descriptionController.text.trim(),
         );
       } else {
         await _boxService.createBox(
@@ -252,10 +250,8 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
           _titleController.text.trim(),
           cabinetId: _selectedCabinetId,
           parentBoxId: _selectedParentBoxId,
-          categories: _selectedCategories,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
+          categoryNames: _selectedCategories,
+          description: _descriptionController.text.trim(),
         );
       }
 
@@ -282,6 +278,22 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? l.editBox : l.newBox),
+        actions: [
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.check),
+              onPressed: _save,
+            ),
+        ],
       ),
       body: _isLoadingData
           ? const Center(child: CircularProgressIndicator())
@@ -458,20 +470,6 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                         },
                       ),
                     const SizedBox(height: 24),
-
-                    FilledButton(
-                      onPressed: _isLoading ? null : _save,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(widget.isEditing
-                              ? l.saveChanges
-                              : l.createBox),
-                    ),
                   ],
                 ),
               ),

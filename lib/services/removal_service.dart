@@ -2,11 +2,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
 
-enum RemovalType {
-  temporary,
-  permanent;
-}
-
 class RemovalService {
   final SupabaseClient _client = Supabase.instance.client;
 
@@ -59,6 +54,7 @@ class RemovalService {
     String? fromCabinetId,
     String? reason,
   }) async {
+    // 1. Insert removal record
     final data = await _client
         .from('item_removals')
         .insert({
@@ -66,42 +62,40 @@ class RemovalService {
           'household_id': householdId,
           'quantity_removed': quantity,
           'removal_type': type.name,
-          'from_box_id': fromBoxId,
-          'from_cabinet_id': fromCabinetId,
-          'reason': reason,
+          'reason': reason ?? '',
           'removed_by': _userId,
         })
         .select()
         .single();
+    final removalId = data['id'] as String;
+
+    // 2. Insert source location
+    if (fromCabinetId != null) {
+      await _client.from('removal_source_cabinet').insert({
+        'removal_id': removalId,
+        'cabinet_id': fromCabinetId,
+      });
+    } else if (fromBoxId != null) {
+      await _client.from('removal_source_box').insert({
+        'removal_id': removalId,
+        'box_id': fromBoxId,
+      });
+    }
+
     return ItemRemoval.fromJson(data);
   }
 
-  /// Records a partial or full return against an existing removal.
-  /// [quantityRemoved] is the original removal quantity — only sets
-  /// [returned_at] when the return is complete, so partial returns remain
-  /// visible in the active_removals view.
-  Future<ItemRemoval> returnItem(
-    String removalId,
-    int quantityReturned,
-    int quantityRemoved,
-  ) async {
-    final isFullyReturned = quantityReturned >= quantityRemoved;
-    final updates = <String, dynamic>{
-      'quantity_returned': quantityReturned,
+  /// Records a return of [quantity] items against a removal.
+  /// Creates a new row in item_returns.
+  Future<void> returnItem(String removalId, int quantity) async {
+    await _client.from('item_returns').insert({
+      'removal_id': removalId,
+      'quantity_returned': quantity,
       'returned_by': _userId,
-      if (isFullyReturned)
-        'returned_at': DateTime.now().toUtc().toIso8601String(),
-    };
-    final data = await _client
-        .from('item_removals')
-        .update(updates)
-        .eq('id', removalId)
-        .select()
-        .single();
-    return ItemRemoval.fromJson(data);
+    });
   }
 
-  /// Returns active (not yet returned) removals from the active_removals view.
+  /// Returns active (not yet fully returned) removals from the view.
   Future<List<ItemRemoval>> getActiveRemovals(String householdId) async {
     final data = await _client
         .from('active_removals')
@@ -120,13 +114,35 @@ class RemovalService {
     return (data as List).map((e) => ItemRemoval.fromJson(e)).toList();
   }
 
-  /// Returns the total quantity currently out (not returned) for a given item.
+  /// Returns the total quantity currently out for a given item.
   Future<int> getQuantityOut(String itemId) async {
     final data = await _client
         .from('active_removals')
         .select('quantity_out')
         .eq('item_id', itemId);
-    return (data as List).fold<int>(0, (sum, e) => sum + (e['quantity_out'] as int));
+    return (data as List)
+        .fold<int>(0, (sum, e) => sum + ((e['quantity_out'] as num).toInt()));
+  }
+
+  /// Returns the total quantity currently out from a specific location.
+  Future<int> getQuantityOutAtLocation(
+    String itemId, {
+    String? cabinetId,
+    String? boxId,
+  }) async {
+    var query = _client
+        .from('active_removals')
+        .select('quantity_out')
+        .eq('item_id', itemId);
+    if (boxId != null) {
+      query = query.eq('from_box_id', boxId);
+    } else if (cabinetId != null) {
+      query =
+          query.eq('from_cabinet_id', cabinetId).isFilter('from_box_id', null);
+    }
+    final data = await query;
+    return (data as List)
+        .fold<int>(0, (sum, e) => sum + ((e['quantity_out'] as num).toInt()));
   }
 
   Future<List<ItemRemoval>> getRemovalsByItem(String itemId) async {
@@ -138,16 +154,17 @@ class RemovalService {
     return (data as List).map((e) => ItemRemoval.fromJson(e)).toList();
   }
 
-  /// Marks all active (unreturned) removals for a given item as fully returned.
+  /// Returns all active (unreturned) removals for a given item.
   Future<void> returnAllActiveForItem(String itemId) async {
     final data = await _client
         .from('active_removals')
-        .select('id, quantity_removed, quantity_out')
+        .select('id, quantity_out')
         .eq('item_id', itemId);
     for (final row in (data as List)) {
-      final qRemoved = row['quantity_removed'] as int;
-      // returning all remaining → fully returned
-      await returnItem(row['id'] as String, qRemoved, qRemoved);
+      final qOut = (row['quantity_out'] as num).toInt();
+      if (qOut > 0) {
+        await returnItem(row['id'] as String, qOut);
+      }
     }
   }
 }

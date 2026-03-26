@@ -1616,6 +1616,30 @@ abstract class AppLocalizations {
   /// **'Failed to return item.'**
   String get failedToReturnItem;
 
+  /// No description provided for @returnToNewLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to different location'**
+  String get returnToNewLocation;
+
+  /// No description provided for @itemLocationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Locations'**
+  String get itemLocationsTitle;
+
+  /// No description provided for @locationLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Loose (no container)'**
+  String get locationLoose;
+
+  /// No description provided for @locationQuantityAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}× at {location}'**
+  String locationQuantityAt(int count, String location);
+
   /// No description provided for @scanCode.
   ///
   /// In en, this message translates to:
@@ -1927,6 +1951,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Really delete \"{name}\"? The category will also be removed from all cabinets, boxes, and items.'**
   String deleteCategoryConfirm(String name);
+
+  /// No description provided for @tabCabinets.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabinets'**
+  String get tabCabinets;
+
+  /// No description provided for @tabFreeBoxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Boxes'**
+  String get tabFreeBoxes;
+
+  /// No description provided for @tabFreeItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get tabFreeItems;
+
+  /// No description provided for @noFreeBoxes.
+  ///
+  /// In en, this message translates to:
+  /// **'No free boxes'**
+  String get noFreeBoxes;
+
+  /// No description provided for @noFreeBoxesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All boxes are inside cabinets or other boxes.'**
+  String get noFreeBoxesSubtitle;
+
+  /// No description provided for @noFreeItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No free items'**
+  String get noFreeItems;
+
+  /// No description provided for @noFreeItemsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All items are inside cabinets or boxes.'**
+  String get noFreeItemsSubtitle;
+
+  /// No description provided for @selectSourceLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from'**
+  String get selectSourceLocation;
+
+  /// No description provided for @itemIsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is not stored in a container.'**
+  String get itemIsFree;
+
+  /// No description provided for @removalFromLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'from {location}'**
+  String removalFromLocation(String location);
 }
 
 class _AppLocalizationsDelegate

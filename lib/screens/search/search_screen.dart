@@ -342,10 +342,10 @@ class _SearchScreenState extends State<SearchScreen> {
   String _resultSubtitle(AppLocalizations l, SearchResult result) {
     return switch (result) {
       CabinetResult(cabinet: final c) =>
-        c.location != null ? '${l.cabinetFallbackTitle} · ${c.location}' : l.cabinetFallbackTitle,
+        c.location.isNotEmpty ? '${l.cabinetFallbackTitle} · ${c.location}' : l.cabinetFallbackTitle,
       BoxResult() => l.boxFallbackTitle,
       ItemResult(item: final i) =>
-        i.category != null ? '${l.itemFallbackTitle} · ${i.category}' : l.itemFallbackTitle,
+        i.categories.isNotEmpty ? '${l.itemFallbackTitle} · ${i.categories.first}' : l.itemFallbackTitle,
     };
   }
 }

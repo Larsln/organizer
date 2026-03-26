@@ -54,8 +54,8 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
       if (mounted) {
         _titleController.text = cabinet.title;
         _selectedCategories = List.from(cabinet.categories);
-        _descriptionController.text = cabinet.description ?? '';
-        _locationController.text = cabinet.location ?? '';
+        _descriptionController.text = cabinet.description;
+        _locationController.text = cabinet.location;
         setState(() => _isLoadingCabinet = false);
       }
     } catch (e) {
@@ -82,25 +82,17 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
         await _cabinetService.updateCabinet(
           widget.cabinetId!,
           title: _titleController.text.trim(),
-          categories: _selectedCategories,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
-          location: _locationController.text.trim().isEmpty
-              ? null
-              : _locationController.text.trim(),
+          categoryNames: _selectedCategories,
+          description: _descriptionController.text.trim(),
+          location: _locationController.text.trim(),
         );
       } else {
         await _cabinetService.createCabinet(
           household.id,
           _titleController.text.trim(),
-          categories: _selectedCategories,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
-          location: _locationController.text.trim().isEmpty
-              ? null
-              : _locationController.text.trim(),
+          categoryNames: _selectedCategories,
+          description: _descriptionController.text.trim(),
+          location: _locationController.text.trim(),
         );
       }
 
@@ -127,6 +119,22 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? l.editCabinet : l.newCabinet),
+        actions: [
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.check),
+              onPressed: _save,
+            ),
+        ],
       ),
       body: _isLoadingCabinet
           ? const Center(child: CircularProgressIndicator())
@@ -183,16 +191,6 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                       textCapitalization: TextCapitalization.sentences,
                     ),
                     const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _isLoading ? null : _save,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(widget.isEditing ? l.saveChanges : l.createCabinet),
-                    ),
                   ],
                 ),
               ),

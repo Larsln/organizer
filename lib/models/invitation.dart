@@ -24,6 +24,8 @@ class HouseholdInvitation {
   final String token;
   final DateTime expiresAt;
   final DateTime createdAt;
+
+  /// From invitation_responses table (if responded).
   final DateTime? respondedAt;
 
   const HouseholdInvitation({
@@ -40,6 +42,16 @@ class HouseholdInvitation {
   });
 
   factory HouseholdInvitation.fromJson(Map<String, dynamic> json) {
+    // Parse responded_at from invitation_responses sub-table if embedded
+    DateTime? respondedAt;
+    final respRaw = json['invitation_responses'];
+    if (respRaw is List && respRaw.isNotEmpty) {
+      respondedAt = DateTime.parse(
+          (respRaw.first as Map<String, dynamic>)['responded_at'] as String);
+    } else if (respRaw is Map<String, dynamic>) {
+      respondedAt = DateTime.parse(respRaw['responded_at'] as String);
+    }
+
     return HouseholdInvitation(
       id: json['id'] as String,
       householdId: json['household_id'] as String,
@@ -50,9 +62,7 @@ class HouseholdInvitation {
       token: json['token'] as String,
       expiresAt: DateTime.parse(json['expires_at'] as String),
       createdAt: DateTime.parse(json['created_at'] as String),
-      respondedAt: json['responded_at'] != null
-          ? DateTime.parse(json['responded_at'] as String)
-          : null,
+      respondedAt: respondedAt,
     );
   }
 
@@ -67,7 +77,6 @@ class HouseholdInvitation {
       'token': token,
       'expires_at': expiresAt.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
-      'responded_at': respondedAt?.toIso8601String(),
     };
   }
 

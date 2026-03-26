@@ -11,6 +11,7 @@ import '../../screens/removal/box_removal_dialog.dart';
 import '../../screens/removal/box_return_dialog.dart';
 import '../../services/box_removal_service.dart';
 import '../../services/box_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
 import '../../widgets/expandable_fab.dart';
@@ -30,6 +31,7 @@ class BoxDetailScreen extends StatefulWidget {
 class _BoxDetailScreenState extends State<BoxDetailScreen> {
   final _boxService = BoxService();
   final _itemService = ItemService();
+  final _locationService = ItemLocationService();
   final _boxRemovalService = BoxRemovalService();
 
   ItemBox? _box;
@@ -56,17 +58,22 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
           Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
       if (household == null) return;
 
-      final box = await _boxService.getBox(widget.boxId);
-      final childBoxes = await _boxService.getChildBoxes(widget.boxId);
-      final items = await _itemService.getItems(household.id, boxId: widget.boxId);
-      final activeRemoval = await _boxRemovalService.getActiveRemovalForBox(widget.boxId);
+      final results = await Future.wait([
+        _boxService.getBox(widget.boxId),
+        _boxService.getChildBoxes(widget.boxId),
+        _locationService.getDistributedItemsAtBox(widget.boxId),
+        _boxRemovalService.getActiveRemovalForBox(widget.boxId),
+      ]);
+
+      final items = (results[2] as List<Item>)
+        ..sort((a, b) => a.title.compareTo(b.title));
 
       if (mounted) {
         setState(() {
-          _box = box;
-          _childBoxes = childBoxes;
+          _box = results[0] as ItemBox;
+          _childBoxes = results[1] as List<ItemBox>;
           _items = items;
-          _activeRemoval = activeRemoval;
+          _activeRemoval = results[3] as BoxRemoval?;
           _isLoading = false;
         });
       }
@@ -170,11 +177,8 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
 
   Future<void> _deleteChildBox(ItemBox childBox) async {
     final l = AppLocalizations.of(context)!;
-    final household =
-        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
-    if (household == null) return;
     final grandchildren = await _boxService.getChildBoxes(childBox.id);
-    final items = await _itemService.getItems(household.id, boxId: childBox.id);
+    final items = await _locationService.getDistributedItemsAtBox(childBox.id);
     if (!mounted) return;
 
     final hasContent = grandchildren.isNotEmpty || items.isNotEmpty;
@@ -492,9 +496,9 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                           .toList(),
                     ),
                   ],
-                  if (box.description != null) ...[
+                  if (box.description.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(box.description!, style: theme.textTheme.bodyMedium),
+                    Text(box.description, style: theme.textTheme.bodyMedium),
                   ],
                 ],
               ),
@@ -576,6 +580,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: ItemCard(
                   item: item,
+                  sourceBoxId: widget.boxId,
                   onTap: () async {
                     await context.push('/items/${item.id}');
                     _loadData();

@@ -513,7 +513,7 @@ class _ItemPickerSheet extends StatelessWidget {
                 ),
               ),
               title: Text(item.title),
-              subtitle: item.description != null ? Text(item.description!) : null,
+              subtitle: item.description.isNotEmpty ? Text(item.description) : null,
               onTap: () => Navigator.of(context).pop(item),
             ),
           ),

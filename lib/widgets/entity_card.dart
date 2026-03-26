@@ -9,6 +9,7 @@ import '../screens/removal/box_removal_dialog.dart';
 import '../screens/removal/box_return_dialog.dart';
 import '../screens/removal/removal_dialog.dart';
 import '../screens/removal/return_dialog.dart';
+import '../screens/item/move_item_dialog.dart';
 import '../services/box_removal_service.dart';
 import '../services/removal_service.dart';
 
@@ -143,7 +144,7 @@ class CabinetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _EntityCardBase(
       title: cabinet.title,
-      subtitle: cabinet.location ?? cabinet.description,
+      subtitle: cabinet.location.isNotEmpty ? cabinet.location : (cabinet.description.isNotEmpty ? cabinet.description : null),
       number: containerAlphaCode(cabinet.containerNumber),
       accentColor: Colors.green.shade600,
       onTap: onTap,
@@ -233,17 +234,20 @@ class _BoxCardState extends State<BoxCard> {
     }
   }
 
+  bool get _isFree =>
+      widget.box.cabinetId == null && widget.box.parentBoxId == null;
+
   @override
   Widget build(BuildContext context) {
     return _EntityCardBase(
       title: widget.box.title,
-      subtitle: widget.box.category ?? widget.box.description,
+      subtitle: widget.box.categories.isNotEmpty ? widget.box.categories.join(', ') : (widget.box.description.isNotEmpty ? widget.box.description : null),
       number: containerAlphaCode(widget.box.containerNumber),
-      accentColor: _trafficLight(context),
+      accentColor: _isFree ? Colors.grey : _trafficLight(context),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       selected: widget.selected,
-      trailingButton: widget.selected
+      trailingButton: widget.selected || _isFree
           ? null
           : IconButton(
               icon: Icon(_activeRemoval != null ? Icons.input : Icons.output),
@@ -263,6 +267,9 @@ class ItemCard extends StatefulWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onRemoved;
   final bool selected;
+  /// The cabinet/box context this card is displayed in (for distributed items).
+  final String? sourceCabinetId;
+  final String? sourceBoxId;
 
   const ItemCard({
     super.key,
@@ -271,6 +278,8 @@ class ItemCard extends StatefulWidget {
     this.onLongPress,
     this.onRemoved,
     this.selected = false,
+    this.sourceCabinetId,
+    this.sourceBoxId,
   });
 
   @override
@@ -290,11 +299,22 @@ class _ItemCardState extends State<ItemCard> {
 
   Future<void> _loadAvailable() async {
     try {
-      final out = await _removalService.getQuantityOut(widget.item.id);
+      final locQty = widget.item.locationQuantity;
+      final int out;
+      if (locQty != null &&
+          (widget.sourceCabinetId != null || widget.sourceBoxId != null)) {
+        out = await _removalService.getQuantityOutAtLocation(
+          widget.item.id,
+          cabinetId: widget.sourceCabinetId,
+          boxId: widget.sourceBoxId,
+        );
+      } else {
+        out = await _removalService.getQuantityOut(widget.item.id);
+      }
+      final baseQty = locQty ?? widget.item.quantity;
       if (mounted) {
         setState(() {
-          _availableQuantity =
-              (widget.item.quantity - out).clamp(0, widget.item.quantity);
+          _availableQuantity = (baseQty - out).clamp(0, baseQty);
           _loadingAvailable = false;
         });
       }
@@ -315,7 +335,7 @@ class _ItemCardState extends State<ItemCard> {
         showDialog(
           context: context,
           builder: (_) => ReturnDialog(
-            itemTitle: widget.item.title,
+            item: widget.item,
             removals: active,
             onCompleted: () {
               _loadAvailable();
@@ -327,30 +347,53 @@ class _ItemCardState extends State<ItemCard> {
       return;
     }
 
-    showDialog(
+    final result = await showDialog<Object>(
       context: context,
       builder: (_) => RemovalDialog(
         item: widget.item,
+        sourceCabinetId: widget.sourceCabinetId,
+        sourceBoxId: widget.sourceBoxId,
         onCompleted: () {
           _loadAvailable();
           widget.onRemoved?.call();
         },
       ),
     );
+
+    if (result is MoveRequest && mounted) {
+      await showDialog(
+        context: context,
+        builder: (_) => MoveItemDialog(
+          item: widget.item,
+          initialQuantity: result.quantity,
+          maxQuantity: _availableQuantity > 0 ? _availableQuantity : null,
+          onMoved: () {
+            _loadAvailable();
+            widget.onRemoved?.call();
+          },
+        ),
+      );
+    }
   }
 
+  bool get _isFree =>
+      widget.item.cabinetId == null && widget.item.boxId == null;
+
   Color _trafficLight(BuildContext context) {
+    if (_isFree) return Colors.grey;
     if (_loadingAvailable) return Theme.of(context).colorScheme.primary;
+    final baseQty = widget.item.locationQuantity ?? widget.item.quantity;
     if (_availableQuantity == 0) return Colors.red.shade600;
-    if (_availableQuantity >= widget.item.quantity) return Colors.green.shade600;
+    if (_availableQuantity >= baseQty) return Colors.green.shade600;
     return Colors.orange.shade600;
   }
 
   @override
   Widget build(BuildContext context) {
+    final displayQty = widget.item.locationQuantity ?? widget.item.quantity;
     final quantityText = _loadingAvailable
-        ? '…/${widget.item.quantity}'
-        : '$_availableQuantity/${widget.item.quantity}';
+        ? '…/$displayQty'
+        : '$_availableQuantity/$displayQty';
 
     return _EntityCardBase(
       title: widget.item.title,
@@ -360,7 +403,7 @@ class _ItemCardState extends State<ItemCard> {
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       selected: widget.selected,
-      trailingButton: widget.selected
+      trailingButton: widget.selected || _isFree
           ? null
           : IconButton(
               icon: Icon(_availableQuantity <= 0 && !_loadingAvailable

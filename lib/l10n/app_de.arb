@@ -385,6 +385,17 @@
     }
   },
   "failedToReturnItem": "Gegenstand konnte nicht zurückgegeben werden.",
+  "returnToNewLocation": "An anderen Ort zurücklegen",
+
+  "itemLocationsTitle": "Standorte",
+  "locationLoose": "Lose (kein Behälter)",
+  "locationQuantityAt": "{count}\u00d7 bei {location}",
+  "@locationQuantityAt": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "location": { "type": "String" }
+    }
+  },
 
   "scanCode": "Code scannen",
   "scanTorch": "Taschenlampe",
@@ -475,6 +486,22 @@
   "@deleteCategoryConfirm": {
     "placeholders": {
       "name": { "type": "String" }
+    }
+  },
+
+  "tabCabinets": "Schränke",
+  "tabFreeBoxes": "Kisten",
+  "tabFreeItems": "Gegenstände",
+  "noFreeBoxes": "Keine freien Kisten",
+  "noFreeBoxesSubtitle": "Alle Kisten sind in Schränken oder anderen Kisten.",
+  "noFreeItems": "Keine freien Gegenstände",
+  "noFreeItemsSubtitle": "Alle Gegenstände sind in Schränken oder Kisten.",
+  "selectSourceLocation": "Entfernen von",
+  "itemIsFree": "Dieser Gegenstand befindet sich in keinem Behälter.",
+  "removalFromLocation": "von {location}",
+  "@removalFromLocation": {
+    "placeholders": {
+      "location": { "type": "String" }
     }
   }
 }

@@ -15,6 +15,7 @@ import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
 import '../../services/category_tag_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/photo_gallery.dart';
 import '../../widgets/qr_code_widget.dart';
@@ -45,6 +46,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   final _itemService = ItemService();
   final _cabinetService = CabinetService();
   final _boxService = BoxService();
+  final _locationService = ItemLocationService();
 
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -64,9 +66,12 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   bool _isLoading = false;
   bool _isLoadingData = true;
 
+  int _originalQuantity = 1; // stored on load for delta calculation
+  String? _originalCabinetId;
+  String? _originalBoxId;
+
   // Pending photos for create mode
   final List<XFile> _pendingPhotos = [];
-  bool _isUploadingPhotos = false;
 
   @override
   void initState() {
@@ -201,10 +206,13 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       if (widget.isEditing) {
         final item = await _itemService.getItem(widget.itemId!);
         _titleController.text = item.title;
-        _descriptionController.text = item.description ?? '';
+        _descriptionController.text = item.description;
         _selectedCategories = List.from(item.tags);
         _quantityController.text = item.quantity.toString();
-        _externalBarcode = item.externalBarcode;
+        _originalQuantity = item.quantity;
+        _externalBarcode = item.externalBarcode.isEmpty ? null : item.externalBarcode;
+        _originalCabinetId = item.cabinetId;
+        _originalBoxId = item.boxId;
         _selectedCabinetId = item.cabinetId;
         _selectedBoxId = item.boxId;
         if (item.boxId != null) _locationIsCabinet = false;
@@ -292,33 +300,44 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       if (widget.isEditing) {
         final fields = <String, dynamic>{
           'title': _titleController.text.trim(),
-          'description': _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
+          'description': _descriptionController.text.trim(),
           'tags': _selectedCategories,
-          'quantity': int.tryParse(_quantityController.text.trim()) ?? 1,
-          'cabinet_id': _selectedCabinetId,
-          'box_id': _selectedBoxId,
-          'external_barcode': _externalBarcode,
+          'external_barcode': _externalBarcode ?? '',
         };
         await _itemService.updateItem(widget.itemId!, fields);
+
+        // Handle quantity and location changes via item_locations
+        final newQuantity = int.tryParse(_quantityController.text.trim()) ?? 1;
+        if (_selectedCabinetId != _originalCabinetId ||
+            _selectedBoxId != _originalBoxId) {
+          // Location changed: recreate location entry with new quantity
+          await _locationService.deleteAllForItem(widget.itemId!);
+          await _locationService.addLocation(
+            itemId: widget.itemId!,
+            cabinetId: _selectedCabinetId,
+            boxId: _selectedBoxId,
+            quantity: newQuantity,
+          );
+        } else {
+          final delta = newQuantity - _originalQuantity;
+          if (delta != 0) {
+            await _locationService.adjustPrimaryQuantity(widget.itemId!, delta);
+          }
+        }
       } else {
         final item = await _itemService.createItem(
           household.id,
           _titleController.text.trim(),
           boxId: _selectedBoxId,
           cabinetId: _selectedCabinetId,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
-          tags: _selectedCategories.isEmpty ? null : _selectedCategories,
+          description: _descriptionController.text.trim(),
+          tagNames: _selectedCategories,
           quantity: int.tryParse(_quantityController.text.trim()) ?? 1,
           externalBarcode: _externalBarcode,
         );
 
         // Upload photos separately — don't let upload failure hide a successful create
         if (_pendingPhotos.isNotEmpty) {
-          setState(() => _isUploadingPhotos = true);
           try {
             await _uploadPendingPhotos(item.id, household.id);
           } catch (e) {
@@ -351,10 +370,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                 : AppLocalizations.of(context)!.failedToCreateItem),
           ),
         );
-        setState(() {
-          _isLoading = false;
-          _isUploadingPhotos = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
   }
@@ -374,6 +390,22 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? l.editItem : l.newItem),
+        actions: [
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.check),
+              onPressed: _save,
+            ),
+        ],
       ),
       body: _isLoadingData
           ? const Center(child: CircularProgressIndicator())
@@ -622,31 +654,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                           );
                         },
                       ),
-                    const SizedBox(height: 24),
-
-                    // ── Save button ──────────────────────────────────────────
-                    FilledButton(
-                      onPressed: _isLoading ? null : _save,
-                      child: _isLoading
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(_isUploadingPhotos
-                                    ? 'Fotos werden hochgeladen…'
-                                    : 'Speichern…'),
-                              ],
-                            )
-                          : Text(widget.isEditing ? l.saveChanges : l.createItem),
-                    ),
                     const SizedBox(height: 32),
                   ],
                 ),

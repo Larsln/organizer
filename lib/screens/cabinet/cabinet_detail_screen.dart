@@ -9,6 +9,7 @@ import '../../models/item.dart';
 import '../../providers/household_provider.dart';
 import '../../services/cabinet_service.dart';
 import '../../services/box_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
 import '../../widgets/expandable_fab.dart';
@@ -29,6 +30,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
   final _cabinetService = CabinetService();
   final _boxService = BoxService();
   final _itemService = ItemService();
+  final _locationService = ItemLocationService();
 
   Cabinet? _cabinet;
   List<ItemBox> _boxes = [];
@@ -53,14 +55,19 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
           Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
       if (household == null) return;
 
-      final cabinet = await _cabinetService.getCabinet(widget.cabinetId);
-      final boxes = await _boxService.getBoxes(household.id, cabinetId: widget.cabinetId);
-      final items = await _itemService.getItems(household.id, cabinetId: widget.cabinetId);
+      final results = await Future.wait([
+        _cabinetService.getCabinet(widget.cabinetId),
+        _boxService.getBoxes(household.id, cabinetId: widget.cabinetId),
+        _locationService.getDistributedItemsAtCabinet(widget.cabinetId),
+      ]);
+
+      final items = (results[2] as List<Item>)
+        ..sort((a, b) => a.title.compareTo(b.title));
 
       if (mounted) {
         setState(() {
-          _cabinet = cabinet;
-          _boxes = boxes;
+          _cabinet = results[0] as Cabinet;
+          _boxes = results[1] as List<ItemBox>;
           _items = items;
           _isLoading = false;
         });
@@ -143,10 +150,8 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
 
   Future<void> _deleteBox(ItemBox box) async {
     final l = AppLocalizations.of(context)!;
-    final householdId =
-        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold!.id;
     final childBoxes = await _boxService.getChildBoxes(box.id);
-    final items = await _itemService.getItems(householdId, boxId: box.id);
+    final items = await _locationService.getDistributedItemsAtBox(box.id);
     if (!mounted) return;
 
     final hasContent = childBoxes.isNotEmpty || items.isNotEmpty;
@@ -411,21 +416,21 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                       ),
                     ],
                   ),
-                  if (cabinet.location != null) ...[
+                  if (cabinet.location.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         Icon(Icons.location_on_outlined,
                             size: 16, color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 4),
-                        Text(cabinet.location!,
+                        Text(cabinet.location,
                             style: theme.textTheme.bodyMedium),
                       ],
                     ),
                   ],
-                  if (cabinet.description != null) ...[
+                  if (cabinet.description.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(cabinet.description!, style: theme.textTheme.bodyMedium),
+                    Text(cabinet.description, style: theme.textTheme.bodyMedium),
                   ],
                 ],
               ),
@@ -513,6 +518,7 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: ItemCard(
                   item: item,
+                  sourceCabinetId: widget.cabinetId,
                   onTap: () async {
                     await context.push('/items/${item.id}');
                     _loadData();

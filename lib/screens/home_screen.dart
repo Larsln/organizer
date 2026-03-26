@@ -3,14 +3,20 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/box.dart';
 import '../models/box_removal.dart';
+import '../models/cabinet.dart';
+import '../widgets/entity_card.dart';
 import '../widgets/expandable_fab.dart';
 import '../models/item.dart';
 import '../models/item_removal.dart';
 import '../providers/household_provider.dart';
-import '../providers/inventory_provider.dart';
 import '../services/box_removal_service.dart';
-import '../services/removal_service.dart' hide RemovalType;
+import '../services/box_service.dart';
+import '../services/cabinet_service.dart';
+import '../services/item_location_service.dart';
+import '../services/item_service.dart';
+import '../services/removal_service.dart';
 import 'removal/box_return_dialog.dart';
 import 'removal/return_dialog.dart';
 import '../utils/id_format.dart';
@@ -28,13 +34,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final household =
-          context.read<HouseholdProvider>().currentHousehold;
-      if (household != null) {
-        context.read<InventoryProvider>().loadSummary(household.id);
-      }
-    });
   }
 
   @override
@@ -150,28 +149,81 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _OverviewTab extends StatelessWidget {
+class _OverviewTab extends StatefulWidget {
   final String householdId;
 
   const _OverviewTab({required this.householdId});
 
   @override
+  State<_OverviewTab> createState() => _OverviewTabState();
+}
+
+class _OverviewTabState extends State<_OverviewTab>
+    with SingleTickerProviderStateMixin {
+  final _cabinetService = CabinetService();
+  final _boxService = BoxService();
+  final _locationService = ItemLocationService();
+
+  late final TabController _tabController;
+  List<Cabinet> _cabinets = [];
+  List<ItemBox> _freeBoxes = [];
+  List<Item> _freeItems = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        _cabinetService.getCabinets(widget.householdId),
+        _boxService.getBoxes(widget.householdId, looseOnly: true),
+        _locationService.getDistributedLooseItems(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _cabinets = results[0] as List<Cabinet>;
+          _freeBoxes = results[1] as List<ItemBox>;
+          _freeItems = results[2] as List<Item>;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final inventoryProvider = context.watch<InventoryProvider>();
     final colorScheme = Theme.of(context).colorScheme;
 
-    final recentItems = [...inventoryProvider.items]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final topItems = recentItems.take(5).toList();
-
-    return RefreshIndicator(
-      onRefresh: () => inventoryProvider.loadSummary(householdId),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Search bar
-          SearchBar(
+    return Column(
+      children: [
+        // Search bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: SearchBar(
             hintText: l.searchBarHint,
             leading: const Padding(
               padding: EdgeInsets.only(left: 8),
@@ -182,251 +234,160 @@ class _OverviewTab extends StatelessWidget {
             ),
             onTap: () => context.push('/search'),
           ),
-          const SizedBox(height: 24),
-
-          // Summary cards
-          Text(
-            l.summarySection,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 12),
-
-          if (inventoryProvider.isLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryCard(
-                    icon: Icons.kitchen,
-                    label: l.cabinetsTitle,
-                    count: inventoryProvider.cabinetCount,
-                    color: colorScheme.primaryContainer,
-                    onColor: colorScheme.onPrimaryContainer,
-                    onTap: () => context.push('/cabinets'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SummaryCard(
-                    icon: Icons.inbox,
-                    label: l.boxesTitle,
-                    count: inventoryProvider.boxCount,
-                    color: colorScheme.secondaryContainer,
-                    onColor: colorScheme.onSecondaryContainer,
-                    onTap: () => context.push('/boxes'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SummaryCard(
-                    icon: Icons.inventory_2,
-                    label: l.itemsTitle,
-                    count: inventoryProvider.itemCount,
-                    color: colorScheme.tertiaryContainer,
-                    onColor: colorScheme.onTertiaryContainer,
-                    onTap: () => context.push('/items'),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        TabBar(
+          controller: _tabController,
+          tabs: [
+            Tab(text: l.tabCabinets),
+            Tab(text: l.tabFreeBoxes),
+            Tab(text: l.tabFreeItems),
           ],
-
-          if (inventoryProvider.error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Card(
-                color: colorScheme.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(Icons.error_outline,
-                          color: colorScheme.onErrorContainer),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          inventoryProvider.error!,
-                          style: TextStyle(color: colorScheme.onErrorContainer),
-                        ),
+        ),
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(_error!,
+                              style: TextStyle(color: colorScheme.error)),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                              onPressed: _loadData, child: Text(l.retry)),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          const SizedBox(height: 28),
-
-          // Recently added
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l.recentItemsSection,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    )
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildCabinetList(l, colorScheme),
+                        _buildFreeBoxList(l, colorScheme),
+                        _buildFreeItemList(l, colorScheme),
+                      ],
                     ),
-              ),
-              if (topItems.isNotEmpty)
-                TextButton(
-                  onPressed: () => context.push('/items'),
-                  child: Text(l.showAll),
-                ),
-            ],
-          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCabinetList(AppLocalizations l, ColorScheme colorScheme) {
+    if (_cabinets.isEmpty) {
+      return _buildEmpty(
+        colorScheme,
+        Icons.kitchen_outlined,
+        l.noCabinetsYet,
+        l.noCabinetsSubtitle,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _cabinets.length,
+        itemBuilder: (context, index) {
+          final cabinet = _cabinets[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CabinetCard(
+              cabinet: cabinet,
+              onTap: () async {
+                await context.push('/cabinets/${cabinet.id}');
+                _loadData();
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFreeBoxList(AppLocalizations l, ColorScheme colorScheme) {
+    if (_freeBoxes.isEmpty) {
+      return _buildEmpty(
+        colorScheme,
+        Icons.inventory_2_outlined,
+        l.noFreeBoxes,
+        l.noFreeBoxesSubtitle,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _freeBoxes.length,
+        itemBuilder: (context, index) {
+          final box = _freeBoxes[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: BoxCard(
+              box: box,
+              onTap: () async {
+                await context.push('/boxes/${box.id}');
+                _loadData();
+              },
+              onChanged: _loadData,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFreeItemList(AppLocalizations l, ColorScheme colorScheme) {
+    if (_freeItems.isEmpty) {
+      return _buildEmpty(
+        colorScheme,
+        Icons.label_outline,
+        l.noFreeItems,
+        l.noFreeItemsSubtitle,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _freeItems.length,
+        itemBuilder: (context, index) {
+          final item = _freeItems[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ItemCard(
+              item: item,
+              onTap: () async {
+                await context.push('/items/${item.id}');
+                _loadData();
+              },
+              onRemoved: _loadData,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEmpty(
+      ColorScheme colorScheme, IconData icon, String title, String subtitle) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 64, color: colorScheme.onSurfaceVariant),
+          const SizedBox(height: 16),
+          Text(title,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
-
-          if (!inventoryProvider.isLoading && topItems.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Column(
-                  children: [
-                    Icon(Icons.inventory_2_outlined,
-                        size: 48, color: colorScheme.onSurfaceVariant),
-                    const SizedBox(height: 12),
-                    Text(l.recentItemsEmpty,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            )),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => context.push('/items/create'),
-                      icon: const Icon(Icons.add),
-                      label: Text(l.addItem),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            ...topItems.map((item) => _RecentItemTile(item: item)),
+          Text(subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
         ],
-      ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final int count;
-  final Color color;
-  final Color onColor;
-  final VoidCallback? onTap;
-
-  const _SummaryCard({
-    required this.icon,
-    required this.label,
-    required this.count,
-    required this.color,
-    required this.onColor,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: color,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Icon(icon, color: onColor, size: 28),
-              const SizedBox(height: 8),
-              Text(
-                count.toString(),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: onColor,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: onColor,
-                      ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RecentItemTile extends StatelessWidget {
-  final Item item;
-
-  const _RecentItemTile({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: () => context.push('/items/${item.id}'),
-        leading: CircleAvatar(
-          backgroundColor: colorScheme.primaryContainer,
-          child: Text(
-            toAlphaCode(item.itemNumber),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ),
-        title: Text(item.title,
-            style: const TextStyle(fontWeight: FontWeight.w500)),
-        subtitle: item.tags.isNotEmpty
-            ? Wrap(
-                spacing: 4,
-                children: item.tags
-                    .take(3)
-                    .map((t) => Chip(
-                          label: Text(t,
-                              style: const TextStyle(fontSize: 11)),
-                          padding: EdgeInsets.zero,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        ))
-                    .toList(),
-              )
-            : null,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${item.quantity}×',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
       ),
     );
   }
@@ -445,6 +406,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     with SingleTickerProviderStateMixin {
   final _removalService = RemovalService();
   final _boxRemovalService = BoxRemovalService();
+  final _itemService = ItemService();
 
   List<_GroupedItemRemoval> _groupedItems = [];
   List<BoxRemoval> _boxRemovals = [];
@@ -465,24 +427,39 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     super.dispose();
   }
 
-  List<_GroupedItemRemoval> _groupByItem(List<ItemRemoval> removals) {
+  /// Groups removals by (itemId, fromCabinetId, fromBoxId) so each
+  /// item+location combination gets its own entry, then sorts by item title.
+  List<_GroupedItemRemoval> _groupByItemLocation(List<ItemRemoval> removals) {
     final map = <String, List<ItemRemoval>>{};
     for (final r in removals) {
-      map.putIfAbsent(r.itemId, () => []).add(r);
+      final key = '${r.itemId}|${r.fromCabinetId ?? ''}|${r.fromBoxId ?? ''}';
+      map.putIfAbsent(key, () => []).add(r);
     }
     return map.entries.map((e) {
       final list = e.value;
+      final first = list.first;
       final totalOut = list.fold<int>(0, (sum, r) => sum + r.quantityOut);
       return _GroupedItemRemoval(
-        itemId: e.key,
-        itemTitle: list.first.itemTitle ?? '',
-        itemNumber: list.first.itemNumber,
+        itemId: first.itemId,
+        itemTitle: first.itemTitle ?? '',
+        itemNumber: first.itemNumber,
         totalOut: totalOut,
         removals: list,
         hasTemporary: list.any((r) => r.removalType == RemovalType.temporary),
+        fromCabinetId: first.fromCabinetId,
+        fromBoxId: first.fromBoxId,
+        fromCabinetTitle: first.fromCabinetTitle,
+        fromCabinetContainerNumber: first.fromCabinetContainerNumber,
+        fromBoxTitle: first.fromBoxTitle,
+        fromBoxContainerNumber: first.fromBoxContainerNumber,
       );
     }).toList()
-      ..sort((a, b) => a.itemTitle.compareTo(b.itemTitle));
+      ..sort((a, b) {
+        final cmp = a.itemTitle.compareTo(b.itemTitle);
+        if (cmp != 0) return cmp;
+        // Same item: sort by location label for consistent ordering
+        return a.locationKey.compareTo(b.locationKey);
+      });
   }
 
   Future<void> _loadRemovals() async {
@@ -497,7 +474,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
       ]);
       if (mounted) {
         setState(() {
-          _groupedItems = _groupByItem(results[0] as List<ItemRemoval>);
+          _groupedItems = _groupByItemLocation(results[0] as List<ItemRemoval>);
           _boxRemovals = results[1] as List<BoxRemoval>;
           _isLoading = false;
         });
@@ -512,20 +489,24 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     }
   }
 
-  void _showReturnDialog(_GroupedItemRemoval group) {
+  void _showReturnDialog(_GroupedItemRemoval group) async {
     final temporaryRemovals = group.removals
         .where((r) => r.removalType == RemovalType.temporary)
         .toList();
     if (temporaryRemovals.isEmpty) return;
 
-    showDialog(
-      context: context,
-      builder: (_) => ReturnDialog(
-        itemTitle: group.itemTitle,
-        removals: temporaryRemovals,
-        onCompleted: _loadRemovals,
-      ),
-    );
+    try {
+      final item = await _itemService.getItem(group.itemId);
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (_) => ReturnDialog(
+          item: item,
+          removals: temporaryRemovals,
+          onCompleted: _loadRemovals,
+        ),
+      );
+    } catch (_) {}
   }
 
   void _showBoxReturnDialog(BoxRemoval removal) {
@@ -587,6 +568,25 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
     );
   }
 
+  List<Widget> _buildGroupedItemCards(List<_GroupedItemRemoval> groups) {
+    final widgets = <Widget>[];
+    for (var i = 0; i < groups.length; i++) {
+      final g = groups[i];
+      final isFirst =
+          i == 0 || groups[i - 1].itemId != g.itemId;
+      final isLast =
+          i == groups.length - 1 || groups[i + 1].itemId != g.itemId;
+      widgets.add(_GroupedItemRemovalCard(
+        group: g,
+        onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
+        onItemTap: () => context.push('/items/${g.itemId}'),
+        isFirstOfItem: isFirst,
+        isLastOfItem: isLast,
+      ));
+    }
+    return widgets;
+  }
+
   Widget _buildCombinedList(AppLocalizations l, ColorScheme colorScheme) {
     if (_groupedItems.isEmpty && _boxRemovals.isEmpty) {
       return _buildEmpty(l, colorScheme, l.noRemovedItems, l.noRemovedItemsSubtitle);
@@ -596,11 +596,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ..._groupedItems.map((g) => _GroupedItemRemovalCard(
-                group: g,
-                onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
-                onItemTap: () => context.push('/items/${g.itemId}'),
-              )),
+          ..._buildGroupedItemCards(_groupedItems),
           ..._boxRemovals.map((r) => _BoxRemovalCard(
                 removal: r,
                 onReturnTap: () => _showBoxReturnDialog(r),
@@ -618,13 +614,7 @@ class _RemovedItemsTabState extends State<_RemovedItemsTab>
       onRefresh: _loadRemovals,
       child: ListView(
         padding: const EdgeInsets.all(16),
-        children: _groupedItems
-            .map((g) => _GroupedItemRemovalCard(
-                  group: g,
-                  onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
-                  onItemTap: () => context.push('/items/${g.itemId}'),
-                ))
-            .toList(),
+        children: _buildGroupedItemCards(_groupedItems),
       ),
     );
   }
@@ -680,6 +670,12 @@ class _GroupedItemRemoval {
   final int totalOut;
   final List<ItemRemoval> removals;
   final bool hasTemporary;
+  final String? fromCabinetId;
+  final String? fromBoxId;
+  final String? fromCabinetTitle;
+  final String? fromCabinetContainerNumber;
+  final String? fromBoxTitle;
+  final String? fromBoxContainerNumber;
 
   const _GroupedItemRemoval({
     required this.itemId,
@@ -688,19 +684,51 @@ class _GroupedItemRemoval {
     required this.totalOut,
     required this.removals,
     required this.hasTemporary,
+    this.fromCabinetId,
+    this.fromBoxId,
+    this.fromCabinetTitle,
+    this.fromCabinetContainerNumber,
+    this.fromBoxTitle,
+    this.fromBoxContainerNumber,
   });
+
+  /// Composite key for sorting entries of the same item.
+  String get locationKey =>
+      '${fromCabinetId ?? ''}|${fromBoxId ?? ''}';
 }
 
 class _GroupedItemRemovalCard extends StatelessWidget {
   final _GroupedItemRemoval group;
   final VoidCallback? onReturnTap;
   final VoidCallback onItemTap;
+  /// Whether this card is the first entry for its item (shows the item badge).
+  final bool isFirstOfItem;
+  /// Whether this card is the last entry for its item (adds bottom margin).
+  final bool isLastOfItem;
 
   const _GroupedItemRemovalCard({
     required this.group,
     this.onReturnTap,
     required this.onItemTap,
+    this.isFirstOfItem = true,
+    this.isLastOfItem = true,
   });
+
+  String _locationLabel(AppLocalizations l) {
+    if (group.fromBoxId != null && group.fromBoxTitle != null) {
+      final code = group.fromBoxContainerNumber != null
+          ? containerAlphaCode(group.fromBoxContainerNumber!)
+          : '';
+      return '$code ${group.fromBoxTitle}'.trim();
+    }
+    if (group.fromCabinetId != null && group.fromCabinetTitle != null) {
+      final code = group.fromCabinetContainerNumber != null
+          ? containerAlphaCode(group.fromCabinetContainerNumber!)
+          : '';
+      return '$code ${group.fromCabinetTitle}'.trim();
+    }
+    return l.locationLoose;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -709,70 +737,108 @@ class _GroupedItemRemovalCard extends StatelessWidget {
     final accent = Colors.red.shade600;
     final numberText =
         group.itemNumber != null ? toAlphaCode(group.itemNumber!) : '?';
+    final locLabel = _locationLabel(l);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      child: InkWell(
-        onTap: onItemTap,
-        child: Row(
-          children: [
-            Container(width: 4, height: 64, color: accent),
-            const SizedBox(width: 10),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: accent.withValues(alpha: 0.4), width: 1.5),
-              ),
-              child: Text(
-                numberText,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.bold,
+    return Padding(
+      padding: EdgeInsets.only(
+        top: isFirstOfItem ? 0 : 1,
+        bottom: isLastOfItem ? 8 : 0,
+      ),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        elevation: isFirstOfItem ? 1 : 0.5,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(isFirstOfItem ? 12 : 4),
+            bottom: Radius.circular(isLastOfItem ? 12 : 4),
+          ),
+        ),
+        child: InkWell(
+          onTap: onItemTap,
+          child: Row(
+            children: [
+              Container(width: 4, height: 64, color: accent),
+              const SizedBox(width: 10),
+              if (isFirstOfItem)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: accent.withValues(alpha: 0.4), width: 1.5),
+                  ),
+                  child: Text(
+                    numberText,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                )
+              else
+                // Indent for grouped entries without badge
+                const SizedBox(width: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isFirstOfItem)
+                        Text(
+                          group.itemTitle,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (!isFirstOfItem)
+                        const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            group.fromBoxId != null
+                                ? Icons.inventory_2
+                                : group.fromCabinetId != null
+                                    ? Icons.kitchen
+                                    : Icons.help_outline,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              '${l.removalFromLocation(locLabel)} · ${l.quantityOut(group.totalOut)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      group.itemTitle,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l.quantityOut(group.totalOut),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+              if (onReturnTap != null)
+                IconButton(
+                  icon: const Icon(Icons.input),
+                  onPressed: onReturnTap,
                 ),
-              ),
-            ),
-            if (onReturnTap != null)
-              IconButton(
-                icon: const Icon(Icons.input),
-                onPressed: onReturnTap,
-              ),
-            if (onReturnTap == null) ...[
-              const Icon(Icons.chevron_right, size: 20),
-              const SizedBox(width: 8),
+              if (onReturnTap == null) ...[
+                const Icon(Icons.chevron_right, size: 20),
+                const SizedBox(width: 8),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -831,9 +897,9 @@ class _BoxRemovalCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (removal.reason != null && removal.reason!.isNotEmpty) ...[
+                if (removal.reason.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(l.reasonPrefix(removal.reason!),
+                  Text(l.reasonPrefix(removal.reason),
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: colorScheme.onSurfaceVariant)),
                 ],

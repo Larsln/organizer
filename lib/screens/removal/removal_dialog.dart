@@ -4,20 +4,34 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/item.dart';
+import '../../models/item_location.dart';
 import '../../models/item_removal.dart';
+import '../../utils/id_format.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
-import '../../services/removal_service.dart' hide RemovalType;
+import '../../services/removal_service.dart';
 import '../../providers/household_provider.dart';
+
+/// Result returned when the user chooses "Verschieben" in the RemovalDialog.
+class MoveRequest {
+  final int quantity;
+  const MoveRequest(this.quantity);
+}
 
 /// A dialog for removing an item (temporarily or permanently).
 class RemovalDialog extends StatefulWidget {
   final Item item;
   final VoidCallback? onCompleted;
+  /// The cabinet/box context this dialog was opened from (for pre-selection).
+  final String? sourceCabinetId;
+  final String? sourceBoxId;
 
   const RemovalDialog({
     super.key,
     required this.item,
     this.onCompleted,
+    this.sourceCabinetId,
+    this.sourceBoxId,
   });
 
   @override
@@ -27,12 +41,16 @@ class RemovalDialog extends StatefulWidget {
 class _RemovalDialogState extends State<RemovalDialog> {
   final _removalService = RemovalService();
   final _itemService = ItemService();
+  final _locationService = ItemLocationService();
   final _quantityController = TextEditingController(text: '1');
 
   late int _quantity;
   int _availableQuantity = 1;
   bool _isSubmitting = false;
   bool _loadingAvailable = true;
+
+  List<ItemLocation> _locations = [];
+  ItemLocation? _selectedLocation;
 
   @override
   void initState() {
@@ -44,11 +62,51 @@ class _RemovalDialogState extends State<RemovalDialog> {
 
   Future<void> _loadAvailable() async {
     try {
-      final out = await _removalService.getQuantityOut(widget.item.id);
+      final locations = await _locationService.getLocations(widget.item.id);
+      if (!mounted) return;
+
+      // Pre-select the location matching the source context
+      ItemLocation? selected;
+      if (locations.isNotEmpty) {
+        final hasSource =
+            widget.sourceCabinetId != null || widget.sourceBoxId != null;
+        final srcCabinet =
+            hasSource ? widget.sourceCabinetId : widget.item.cabinetId;
+        final srcBox = hasSource ? widget.sourceBoxId : widget.item.boxId;
+        selected = locations
+                .where((l) => l.matchesLocation(
+                      cabinetId: srcCabinet,
+                      boxId: srcBox,
+                    ))
+                .firstOrNull ??
+            locations.first;
+      }
+
+      setState(() {
+        _locations = locations;
+        _selectedLocation = selected;
+      });
+      await _updateAvailableForLocation();
+    } catch (_) {
+      if (mounted) setState(() => _loadingAvailable = false);
+    }
+  }
+
+  Future<void> _updateAvailableForLocation() async {
+    if (_selectedLocation == null) {
+      if (mounted) setState(() => _loadingAvailable = false);
+      return;
+    }
+    try {
+      final out = await _removalService.getQuantityOutAtLocation(
+        widget.item.id,
+        cabinetId: _selectedLocation!.cabinetId,
+        boxId: _selectedLocation!.boxId,
+      );
+      final locQty = _selectedLocation!.quantity;
       if (mounted) {
         setState(() {
-          _availableQuantity =
-              (widget.item.quantity - out).clamp(0, widget.item.quantity);
+          _availableQuantity = (locQty - out).clamp(0, locQty);
           _quantity = _availableQuantity.clamp(1, _availableQuantity);
           _quantityController.text = _quantity.toString();
           _loadingAvailable = false;
@@ -82,6 +140,22 @@ class _RemovalDialogState extends State<RemovalDialog> {
     }
   }
 
+  String _locationLabel(ItemLocation loc) {
+    if (loc.cabinetId != null && loc.cabinetTitle != null) {
+      final code = loc.cabinetContainerNumber != null
+          ? containerAlphaCode(loc.cabinetContainerNumber!)
+          : '';
+      return '$code ${loc.cabinetTitle}';
+    }
+    if (loc.boxId != null && loc.boxTitle != null) {
+      final code = loc.boxContainerNumber != null
+          ? containerAlphaCode(loc.boxContainerNumber!)
+          : '';
+      return '$code ${loc.boxTitle}';
+    }
+    return AppLocalizations.of(context)!.locationLoose;
+  }
+
   Future<void> _submit(RemovalType type) async {
     final l = AppLocalizations.of(context)!;
     final household =
@@ -90,21 +164,40 @@ class _RemovalDialogState extends State<RemovalDialog> {
 
     setState(() => _isSubmitting = true);
 
+    // Use selected location exactly (null boxId means cabinet-only, don't fall back)
+    final fromCabinetId = _selectedLocation != null
+        ? _selectedLocation!.cabinetId
+        : widget.item.cabinetId;
+    final fromBoxId = _selectedLocation != null
+        ? _selectedLocation!.boxId
+        : widget.item.boxId;
+
     try {
       if (type == RemovalType.temporary) {
         await _removalService.temporaryRemove(
           widget.item.id,
           household.id,
           _quantity,
-          fromBoxId: widget.item.boxId,
-          fromCabinetId: widget.item.cabinetId,
+          fromBoxId: fromBoxId,
+          fromCabinetId: fromCabinetId,
         );
       } else {
-        final newQuantity = widget.item.quantity - _quantity;
-        if (newQuantity <= 0) {
-          await _itemService.deleteItem(widget.item.id);
+        if (_selectedLocation != null) {
+          final hasRemaining = await _locationService.reduceAtLocation(
+            _selectedLocation!.id,
+            _quantity,
+          );
+          if (!hasRemaining) {
+            await _itemService.deleteItem(widget.item.id);
+          }
         } else {
-          await _itemService.updateItem(widget.item.id, {'quantity': newQuantity});
+          // Fallback for items without item_locations
+          final newQuantity = widget.item.quantity - _quantity;
+          if (newQuantity <= 0) {
+            await _itemService.deleteItem(widget.item.id);
+          } else {
+            await _locationService.adjustPrimaryQuantity(widget.item.id, -_quantity);
+          }
         }
       }
 
@@ -120,6 +213,10 @@ class _RemovalDialogState extends State<RemovalDialog> {
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  void _requestMove() {
+    Navigator.of(context).pop(MoveRequest(_quantity));
   }
 
   @override
@@ -212,9 +309,46 @@ class _RemovalDialogState extends State<RemovalDialog> {
               ),
             ],
 
+            // Source location picker (only if multiple locations)
+            if (_locations.length > 1) ...[
+              const SizedBox(height: 16),
+              Text(
+                l.selectSourceLocation,
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedLocation?.id,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                items: _locations.map((loc) {
+                  return DropdownMenuItem(
+                    value: loc.id,
+                    child: Text(
+                      '${_locationLabel(loc)} (${loc.quantity}×)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                onChanged: _isSubmitting
+                    ? null
+                    : (id) {
+                        setState(() {
+                          _selectedLocation =
+                              _locations.where((l) => l.id == id).first;
+                          _loadingAvailable = true;
+                        });
+                        _updateAvailableForLocation();
+                      },
+              ),
+            ],
+
             const SizedBox(height: 20),
 
-            // Action buttons side by side
+            // Row: Dauerhaft (left) | Verschieben (right)
             Row(
               children: [
                 // Permanent: slide to confirm (left)
@@ -226,25 +360,38 @@ class _RemovalDialogState extends State<RemovalDialog> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                // Temporary button (right, amber)
+                // Verschieben button (right)
                 Expanded(
-                  child: FilledButton(
-                    onPressed: canSubmit ? () => _submit(RemovalType.temporary) : null,
+                  child: FilledButton.icon(
+                    onPressed: canSubmit ? _requestMove : null,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: Colors.amber.shade700,
-                      foregroundColor: Colors.white,
+                      backgroundColor: colorScheme.tertiary,
+                      foregroundColor: colorScheme.onTertiary,
                     ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l.removeTemporary),
+                    icon: const Icon(Icons.drive_file_move_outline, size: 18),
+                    label: Text(l.moveItem),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+
+            // Temporär button (full width below)
+            FilledButton(
+              onPressed: canSubmit ? () => _submit(RemovalType.temporary) : null,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                backgroundColor: Colors.amber.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l.removeTemporary),
             ),
           ],
         ),

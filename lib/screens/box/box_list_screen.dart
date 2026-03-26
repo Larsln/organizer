@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/box.dart';
 import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/entity_card.dart';
@@ -19,6 +20,7 @@ class BoxListScreen extends StatefulWidget {
 
 class _BoxListScreenState extends State<BoxListScreen> {
   final _boxService = BoxService();
+  final _locationService = ItemLocationService();
   final _itemService = ItemService();
   List<ItemBox> _boxes = [];
   bool _isLoading = true;
@@ -113,7 +115,7 @@ class _BoxListScreenState extends State<BoxListScreen> {
 
     for (final id in _selected) {
       final childBoxes = await _boxService.getChildBoxes(id);
-      final items = await _itemService.getItems(household.id, boxId: id);
+      final items = await _locationService.getDistributedItemsAtBox(id);
       totalSubBoxes += childBoxes.length;
       totalItems += items.length;
       contentMap[id] = (childBoxIds: childBoxes.map((b) => b.id).toList(), itemCount: items.length);

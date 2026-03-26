@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/item.dart';
-import '../../services/item_service.dart';
+import '../../services/item_location_service.dart';
 import '../../services/removal_service.dart';
 
 /// Dialog for correcting the available (x) and total (y) quantity of an item.
@@ -26,8 +26,8 @@ class CorrectQuantityDialog extends StatefulWidget {
 }
 
 class _CorrectQuantityDialogState extends State<CorrectQuantityDialog> {
-  final _itemService = ItemService();
   final _removalService = RemovalService();
+  final _locationService = ItemLocationService();
 
   int _total = 0;
   int _available = 0;
@@ -77,7 +77,10 @@ class _CorrectQuantityDialogState extends State<CorrectQuantityDialog> {
   Future<void> _save() async {
     setState(() => _submitting = true);
     try {
-      await _itemService.updateItem(widget.item.id, {'quantity': _total});
+      final delta = _total - widget.item.quantity;
+      if (delta != 0) {
+        await _locationService.adjustPrimaryQuantity(widget.item.id, delta);
+      }
       if (_available == _total) {
         // all items are present → clear any outstanding removals
         await _removalService.returnAllActiveForItem(widget.item.id);

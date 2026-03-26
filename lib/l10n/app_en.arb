@@ -385,6 +385,17 @@
     }
   },
   "failedToReturnItem": "Failed to return item.",
+  "returnToNewLocation": "Return to different location",
+
+  "itemLocationsTitle": "Locations",
+  "locationLoose": "Loose (no container)",
+  "locationQuantityAt": "{count}\u00d7 at {location}",
+  "@locationQuantityAt": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "location": { "type": "String" }
+    }
+  },
 
   "scanCode": "Scan Code",
   "scanTorch": "Torch",
@@ -475,6 +486,22 @@
   "@deleteCategoryConfirm": {
     "placeholders": {
       "name": { "type": "String" }
+    }
+  },
+
+  "tabCabinets": "Cabinets",
+  "tabFreeBoxes": "Boxes",
+  "tabFreeItems": "Items",
+  "noFreeBoxes": "No free boxes",
+  "noFreeBoxesSubtitle": "All boxes are inside cabinets or other boxes.",
+  "noFreeItems": "No free items",
+  "noFreeItemsSubtitle": "All items are inside cabinets or boxes.",
+  "selectSourceLocation": "Remove from",
+  "itemIsFree": "This item is not stored in a container.",
+  "removalFromLocation": "from {location}",
+  "@removalFromLocation": {
+    "placeholders": {
+      "location": { "type": "String" }
     }
   }
 }

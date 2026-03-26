@@ -1,14 +1,11 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The default categories seeded for every entity type when a household
-/// has no categories yet. Exposed so providers and widgets can reference them.
 const kDefaultCategories = [
   'Auto', 'Bad', 'Bücher', 'Büro', 'Dekoration', 'Dokumente',
   'Elektronik', 'Garten', 'Haushalt', 'Kleidung', 'Küche',
   'Medizin', 'Sport', 'Spielzeug', 'Werkzeug',
 ];
 
-/// A named label entry (category or tag) belonging to a household.
 class LabelEntry {
   final String id;
   final String householdId;
@@ -47,7 +44,6 @@ class CategoryTagService {
         .insert({
           'household_id': householdId,
           'name': name.trim(),
-          'entity_type': 'shared',
         })
         .select()
         .single();
@@ -65,9 +61,6 @@ class CategoryTagService {
     });
   }
 
-  /// Seeds [defaults] into the categories table for [householdId]
-  /// if no categories exist yet. Safe to call repeatedly – does nothing
-  /// when entries already exist.
   Future<void> seedDefaultsIfEmpty(
       String householdId, List<String> defaults) async {
     final existing = await getCategories(householdId);
@@ -77,7 +70,6 @@ class CategoryTagService {
           .map((name) => {
                 'household_id': householdId,
                 'name': name,
-                'entity_type': 'shared',
               })
           .toList(),
       onConflict: 'household_id,name',

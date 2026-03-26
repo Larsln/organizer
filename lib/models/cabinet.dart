@@ -3,47 +3,56 @@ class Cabinet {
   final String householdId;
   final String containerNumber;
   final String title;
-  final String? category;
-  final List<String> categories;
-  final String? description;
-  final String? location;
-  final String? qrCodeData;
+  final String description;
+  final String location;
+  final String qrCodeData;
   final String createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Category names (from cabinet_categories junction → categories).
+  final List<String> categories;
 
   const Cabinet({
     required this.id,
     required this.householdId,
     required this.containerNumber,
     required this.title,
-    this.category,
-    this.categories = const [],
-    this.description,
-    this.location,
-    this.qrCodeData,
+    this.description = '',
+    this.location = '',
+    this.qrCodeData = '',
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
+    this.categories = const [],
   });
 
   factory Cabinet.fromJson(Map<String, dynamic> json) {
+    // Parse categories from junction table if embedded
+    final catsRaw = json['cabinet_categories'];
+    final catsData = catsRaw is List ? catsRaw : null;
+    final categories = catsData
+            ?.map((e) {
+              final cat = e['categories'];
+              if (cat is Map<String, dynamic>) return cat['name'] as String? ?? '';
+              return '';
+            })
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        const [];
+
     return Cabinet(
       id: json['id'] as String,
       householdId: json['household_id'] as String,
       containerNumber: json['container_number'].toString(),
       title: json['title'] as String,
-      category: json['category'] as String?,
-      categories: (json['categories'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          [],
-      description: json['description'] as String?,
-      location: json['location'] as String?,
-      qrCodeData: json['qr_code_data'] as String?,
+      description: (json['description'] as String?) ?? '',
+      location: (json['location'] as String?) ?? '',
+      qrCodeData: (json['qr_code_data'] as String?) ?? '',
       createdBy: json['created_by'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
+      categories: categories,
     );
   }
 
@@ -53,8 +62,6 @@ class Cabinet {
       'household_id': householdId,
       'container_number': containerNumber,
       'title': title,
-      'category': category,
-      'categories': categories,
       'description': description,
       'location': location,
       'qr_code_data': qrCodeData,
@@ -69,28 +76,26 @@ class Cabinet {
     String? householdId,
     String? containerNumber,
     String? title,
-    String? category,
-    List<String>? categories,
     String? description,
     String? location,
     String? qrCodeData,
     String? createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<String>? categories,
   }) {
     return Cabinet(
       id: id ?? this.id,
       householdId: householdId ?? this.householdId,
       containerNumber: containerNumber ?? this.containerNumber,
       title: title ?? this.title,
-      category: category ?? this.category,
-      categories: categories ?? this.categories,
       description: description ?? this.description,
       location: location ?? this.location,
       qrCodeData: qrCodeData ?? this.qrCodeData,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      categories: categories ?? this.categories,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -9,17 +10,24 @@ import '../../utils/id_format.dart';
 import '../../providers/household_provider.dart';
 import '../../services/box_service.dart';
 import '../../services/cabinet_service.dart';
-import '../../services/item_service.dart';
+import '../../services/item_location_service.dart';
+import '../../services/removal_service.dart';
+import '../../widgets/qr_code_widget.dart';
+import '../../widgets/qr_scan_sheet.dart';
 
 enum _LocationType { cabinet, box }
 
 class MoveItemDialog extends StatefulWidget {
   final Item item;
+  final int? initialQuantity;
+  final int? maxQuantity;
   final VoidCallback? onMoved;
 
   const MoveItemDialog({
     super.key,
     required this.item,
+    this.initialQuantity,
+    this.maxQuantity,
     this.onMoved,
   });
 
@@ -30,10 +38,12 @@ class MoveItemDialog extends StatefulWidget {
 class _MoveItemDialogState extends State<MoveItemDialog> {
   final _cabinetService = CabinetService();
   final _boxService = BoxService();
-  final _itemService = ItemService();
+  final _removalService = RemovalService();
+  final _locationService = ItemLocationService();
 
   final _cabinetController = TextEditingController();
   final _boxController = TextEditingController();
+  final _quantityController = TextEditingController();
   final _cabinetFocusNode = FocusNode();
   final _boxFocusNode = FocusNode();
 
@@ -46,15 +56,20 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
   String? _selectedCabinetId;
   String? _selectedBoxId;
 
+  late int _quantity;
+  int _availableQuantity = 1;
+  bool _loadingAvailable = true;
+
   @override
   void initState() {
     super.initState();
     _selectedCabinetId = widget.item.cabinetId;
     _selectedBoxId = widget.item.boxId;
-    // Default to whichever is currently set
     if (widget.item.boxId != null) {
       _locationType = _LocationType.box;
     }
+    _quantity = widget.initialQuantity ?? widget.item.quantity;
+    _quantityController.text = _quantity.toString();
     _loadData();
   }
 
@@ -62,6 +77,7 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
   void dispose() {
     _cabinetController.dispose();
     _boxController.dispose();
+    _quantityController.dispose();
     _cabinetFocusNode.dispose();
     _boxFocusNode.dispose();
     super.dispose();
@@ -81,12 +97,25 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
       final results = await Future.wait([
         _cabinetService.getCabinets(household.id),
         _boxService.getBoxes(household.id),
+        if (widget.maxQuantity == null)
+          _removalService.getQuantityOut(widget.item.id),
       ]);
       if (mounted) {
         setState(() {
           _cabinets = results[0] as List<Cabinet>;
           _boxes = results[1] as List<ItemBox>;
           _loading = false;
+
+          if (widget.maxQuantity != null) {
+            _availableQuantity = widget.maxQuantity!;
+          } else {
+            final out = results[2] as int;
+            _availableQuantity =
+                (widget.item.quantity - out).clamp(0, widget.item.quantity);
+          }
+          _quantity = _quantity.clamp(1, _availableQuantity);
+          _quantityController.text = _quantity.toString();
+          _loadingAvailable = false;
         });
         if (_selectedCabinetId != null) {
           final cab =
@@ -100,7 +129,12 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
         }
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingAvailable = false;
+        });
+      }
     }
   }
 
@@ -143,12 +177,76 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
     });
   }
 
+  void _adjustQuantity(int delta) {
+    final newVal = (_quantity + delta).clamp(1, _availableQuantity);
+    setState(() {
+      _quantity = newVal;
+      _quantityController.text = newVal.toString();
+    });
+  }
+
+  void _onQuantityChanged(String value) {
+    final parsed = int.tryParse(value);
+    if (parsed != null) {
+      setState(() {
+        _quantity = parsed.clamp(1, _availableQuantity);
+      });
+    }
+  }
+
+  Future<void> _scanForCabinet() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.cabinet) {
+      final match = _cabinets
+          .where((c) =>
+              c.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectCabinet(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
+  Future<void> _scanForBox() async {
+    final result = await showQrScanSheet(context);
+    if (result == null || !mounted) return;
+    final parsed = QrCodeData.tryParse(result);
+    if (parsed != null && parsed.type == QrEntityType.box) {
+      final match = _boxes
+          .where((b) =>
+              b.containerNumber.toUpperCase() ==
+              parsed.number.toUpperCase())
+          .firstOrNull;
+      if (match != null) {
+        _selectBox(match);
+        return;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.entityNotFound)),
+      );
+    }
+  }
+
   bool get _hasChanged =>
       _selectedCabinetId != widget.item.cabinetId ||
       _selectedBoxId != widget.item.boxId;
 
   Future<void> _submit() async {
-    if (_locationType == _LocationType.cabinet && _cabinetController.text.isEmpty) {
+    if (_locationType == _LocationType.cabinet &&
+        _cabinetController.text.isEmpty) {
       _selectedCabinetId = null;
     }
     if (_locationType == _LocationType.box && _boxController.text.isEmpty) {
@@ -158,10 +256,25 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
     final l = AppLocalizations.of(context)!;
     setState(() => _submitting = true);
     try {
-      await _itemService.updateItem(widget.item.id, {
-        'cabinet_id': _selectedCabinetId,
-        'box_id': _selectedBoxId,
-      });
+      if (_quantity >= widget.item.quantity) {
+        // Move all: collapse split, recreate single entry at destination
+        // (DB triggers sync items.cabinet_id/box_id and items.quantity)
+        await _locationService.deleteAllForItem(widget.item.id);
+        await _locationService.addLocation(
+          itemId: widget.item.id,
+          cabinetId: _selectedCabinetId,
+          boxId: _selectedBoxId,
+          quantity: _quantity,
+        );
+      } else {
+        // Partial move: distribute via item_locations (keeps same ID)
+        await _locationService.movePartial(
+          widget.item,
+          _quantity,
+          toCabinetId: _selectedCabinetId,
+          toBoxId: _selectedBoxId,
+        );
+      }
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -184,6 +297,7 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final showQuantity = widget.item.quantity > 1;
 
     return AlertDialog(
       title: Row(
@@ -225,6 +339,56 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
                     ),
                     const SizedBox(height: 20),
 
+                    // Quantity stepper (only if item has more than 1)
+                    if (showQuantity) ...[
+                      if (_loadingAvailable)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: LinearProgressIndicator(),
+                        )
+                      else ...[
+                        Text(
+                          l.quantityAvailable(_availableQuantity),
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            IconButton.outlined(
+                              onPressed: _quantity > 1
+                                  ? () => _adjustQuantity(-1)
+                                  : null,
+                              icon: const Icon(Icons.remove),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _quantityController,
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly
+                                ],
+                                onChanged: _onQuantityChanged,
+                                decoration: const InputDecoration(
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton.outlined(
+                              onPressed: _quantity < _availableQuantity
+                                  ? () => _adjustQuantity(1)
+                                  : null,
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                    ],
+
                     // Toggle cabinet / box
                     SegmentedButton<_LocationType>(
                       segments: [
@@ -240,7 +404,8 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
                         ),
                       ],
                       selected: {_locationType},
-                      onSelectionChanged: (s) => _switchLocationType(s.first),
+                      onSelectionChanged: (s) =>
+                          _switchLocationType(s.first),
                     ),
                     const SizedBox(height: 16),
 
@@ -267,12 +432,21 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
                               labelText: l.cabinetOptionalLabel,
                               border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.kitchen),
-                              suffixIcon: _selectedCabinetId != null
-                                  ? IconButton(
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_selectedCabinetId != null)
+                                    IconButton(
                                       icon: const Icon(Icons.clear),
                                       onPressed: _clearCabinet,
-                                    )
-                                  : null,
+                                    ),
+                                  IconButton(
+                                    icon:
+                                        const Icon(Icons.qr_code_scanner),
+                                    onPressed: _scanForCabinet,
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },
@@ -309,12 +483,21 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
                               labelText: l.boxOptionalLabel,
                               border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.inventory_2),
-                              suffixIcon: _selectedBoxId != null
-                                  ? IconButton(
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_selectedBoxId != null)
+                                    IconButton(
                                       icon: const Icon(Icons.clear),
                                       onPressed: _clearBox,
-                                    )
-                                  : null,
+                                    ),
+                                  IconButton(
+                                    icon:
+                                        const Icon(Icons.qr_code_scanner),
+                                    onPressed: _scanForBox,
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },
@@ -333,7 +516,10 @@ class _MoveItemDialogState extends State<MoveItemDialog> {
 
                     // Move button
                     FilledButton.icon(
-                      onPressed: _hasChanged && !_submitting ? _submit : null,
+                      onPressed:
+                          _hasChanged && !_submitting && !_loadingAvailable
+                              ? _submit
+                              : null,
                       icon: _submitting
                           ? const SizedBox(
                               width: 18,
