@@ -28,8 +28,8 @@ class AuthProvider extends ChangeNotifier {
 
   /// Checks for an existing session and starts listening to auth changes.
   void init() {
+    if (_authSubscription != null) return;
     _currentUser = _authService.currentUser;
-    notifyListeners();
 
     _authSubscription = _authService.onAuthStateChange.listen((authState) {
       _currentUser = authState.session?.user;

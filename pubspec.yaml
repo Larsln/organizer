@@ -1,5 +1,5 @@
 name: organizer
-description: "A new Flutter project."
+description: "Haushaltsinventar mit Schränken, Kisten, Gegenständen und QR-Etiketten."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 0.1.0+1
 
 environment:
   sdk: ^3.10.3
@@ -48,9 +48,12 @@ dependencies:
   image_picker: ^1.2.1
   uuid: ^4.5.3
   intl: ^0.20.2
+  shared_preferences: ^2.5.4
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
@@ -70,6 +73,13 @@ flutter:
   generate: true
 
   uses-material-design: true
+
+  # Heading typeface shared with the other apps of the house (SIL OFL,
+  # licence next to the file).
+  fonts:
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -92,7 +92,6 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
                       labelText: l.householdNameLabel,
                       hintText: l.householdNameHint,
                       prefixIcon: const Icon(Icons.home_outlined),
-                      border: const OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -105,13 +104,11 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
                   FilledButton(
                     onPressed: isLoading ? null : _handleCreate,
                     child: isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                              strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
                           )
                         : Text(l.create),
                   ),

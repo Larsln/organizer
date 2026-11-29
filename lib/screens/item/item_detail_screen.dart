@@ -13,11 +13,16 @@ import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
+import '../../widgets/entity_actions.dart';
+import '../../widgets/move_sheet.dart';
+import '../../widgets/brother_print_sheet.dart';
+import '../../services/brother_print_service.dart';
 import '../removal/removal_dialog.dart';
 import '../removal/return_dialog.dart';
 import 'correct_quantity_dialog.dart';
-import 'move_item_dialog.dart';
 import 'package:organizer/l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/code_badge.dart';
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -103,7 +108,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(l.delete),
           ),
         ],
@@ -134,7 +139,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Data Matrix Code'),
+        title: Text(AppLocalizations.of(context)!.dataMatrixCode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -152,12 +157,33 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(AppLocalizations.of(context)!.close),
           ),
-          FilledButton.icon(
-            onPressed: () =>
-                QrPrintPage.printSingle(data: data, title: _item!.title),
-            icon: const Icon(Icons.print, size: 18),
-            label: const Text('Print'),
-          ),
+          if (BrotherPrintService.isSupported) ...[
+            TextButton(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _item!.title),
+              child: Text(AppLocalizations.of(context)!.brotherPdf),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                BrotherPrintSheet.show(
+                  context,
+                  data: data,
+                  code: toAlphaCode(_item!.itemNumber),
+                  title: _item!.title,
+                  isItem: true,
+                );
+              },
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.brotherPrintLabel),
+            ),
+          ] else
+            FilledButton.icon(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _item!.title),
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.print),
+            ),
         ],
       ),
     );
@@ -170,9 +196,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     if (available <= 0) {
       // All out — show return dialog
       try {
-        final removals =
-            await _removalService.getRemovalsByItem(_item!.id);
-        final active = removals.where((r) => !r.isFullyReturned).toList();
+        final active =
+            await _removalService.getActiveRemovalsForItem(_item!.id);
         if (!mounted || active.isEmpty) return;
         showDialog(
           context: context,
@@ -186,31 +211,30 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       return;
     }
 
-    final result = await showDialog<Object>(
-      context: context,
-      builder: (_) => RemovalDialog(
-        item: _item!,
-        onCompleted: _loadItem,
-      ),
-    );
-
-    // If the user chose "Verschieben", open the move dialog
-    if (result is MoveRequest && mounted) {
-      _showMoveDialog(quantity: result.quantity);
-    }
+    final removed = await RemovalSheet.show(context, item: _item!);
+    if (removed && mounted) _loadItem();
   }
 
-  void _showMoveDialog({int? quantity}) {
+  Future<void> _showMoveDialog({int? quantity}) async {
     if (_item == null) return;
     final available = _item!.quantity - _quantityOut;
-    showDialog(
-      context: context,
-      builder: (_) => MoveItemDialog(
-        item: _item!,
-        initialQuantity: quantity,
-        maxQuantity: available > 0 ? available : null,
-        onMoved: _loadItem,
-      ),
+    final moved = await moveItemWithSheet(
+      context,
+      _item!,
+      initialQuantity: quantity,
+      maxQuantity: available > 0 ? available : null,
+    );
+    if (moved && mounted) _loadItem();
+  }
+
+  void _printLabel() {
+    if (_item == null) return;
+    printEntityLabel(
+      context,
+      data: 'ORG:I:${_item!.itemNumber}',
+      code: toAlphaCode(_item!.itemNumber),
+      title: _item!.title,
+      isItem: true,
     );
   }
 
@@ -240,7 +264,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           autofocus: true,
           decoration: InputDecoration(
             hintText: l.addQuantityHint,
-            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -264,8 +287,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               } catch (_) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Fehler beim Hinzufügen.')),
+                    SnackBar(content: Text(l.moveFailedGeneric)),
                   );
                 }
               }
@@ -281,8 +303,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final item = _item;
     if (item == null || item.quantity == 0) return theme.colorScheme.primary;
     if (_quantityOut >= item.quantity) return theme.colorScheme.error;
-    if (_quantityOut > 0) return Colors.orange.shade700;
-    return Colors.green.shade700;
+    if (_quantityOut > 0) return OrganizerColors.of(context).warning;
+    return OrganizerColors.of(context).inPlace;
   }
 
   @override
@@ -298,6 +320,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         backgroundColor: item != null ? accentColor.withAlpha(30) : null,
         actions: [
           if (item != null) ...[
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: l.brotherPrintLabel,
+              onPressed: _printLabel,
+            ),
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'edit') {
@@ -325,11 +352,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'code',
                   child: ListTile(
-                    leading: Icon(Icons.qr_code_2),
-                    title: Text('Code anzeigen / drucken'),
+                    leading: const Icon(Icons.qr_code_2),
+                    title: Text(l.showPrintCode),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -337,9 +364,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   value: 'delete',
                   child: ListTile(
                     leading:
-                        const Icon(Icons.delete_outline, color: Colors.red),
+                        Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                     title: Text(l.deleteItem,
-                        style: const TextStyle(color: Colors.red)),
+                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -350,37 +377,23 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       ),
       bottomNavigationBar: item == null
           ? null
-          : SafeArea(
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: _showAddQuantityDialog,
-                        icon: const Icon(Icons.add),
-                        label: Text(l.add),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: _quantityOut >= item.quantity
-                          ? FilledButton.icon(
-                              onPressed: _showRemovalDialog,
-                              icon: const Icon(Icons.input),
-                              label: Text(l.returnButton),
-                            )
-                          : FilledButton.icon(
-                              onPressed: _showRemovalDialog,
-                              icon: const Icon(Icons.output),
-                              label: Text(l.removeItem),
-                            ),
-                    ),
-                  ],
-                ),
+          : DetailActionBar(
+              secondary: FilledButton.tonalIcon(
+                onPressed: _showMoveDialog,
+                icon: const Icon(Icons.drive_file_move_outline),
+                label: Text(l.moveItem, maxLines: 1, softWrap: false),
               ),
+              primary: _quantityOut >= item.quantity
+                  ? FilledButton.icon(
+                      onPressed: _showRemovalDialog,
+                      icon: const Icon(Icons.input),
+                      label: Text(l.actionPutBack),
+                    )
+                  : FilledButton.icon(
+                      onPressed: _showRemovalDialog,
+                      icon: const Icon(Icons.output),
+                      label: Text(l.actionTakeOut),
+                    ),
             ),
       body: _buildBody(accentColor),
     );
@@ -450,21 +463,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                toAlphaCode(item.itemNumber),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color:
-                                      theme.colorScheme.onSecondaryContainer,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                            CodeBadge(
+                              code: toAlphaCode(item.itemNumber),
+                              color: OrganizerColors.of(context).item,
+                              large: true,
                             ),
                           ],
                         ),
@@ -516,6 +518,13 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                 fontWeight: FontWeight.bold,
                                 color: accentColor,
                               ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              onPressed: _showAddQuantityDialog,
+                              icon: const Icon(Icons.add_circle_outline),
+                              tooltip: l.addQuantityTitle,
+                              visualDensity: VisualDensity.compact,
                             ),
                           ],
                         ),
@@ -580,11 +589,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                               (loc.quantity - out).clamp(0, loc.quantity);
                           final Color locColor;
                           if (locAvailable == 0) {
-                            locColor = Colors.red.shade600;
+                            locColor = OrganizerColors.of(context).out;
                           } else if (locAvailable >= loc.quantity) {
-                            locColor = Colors.green.shade600;
+                            locColor = OrganizerColors.of(context).inPlace;
                           } else {
-                            locColor = Colors.orange.shade600;
+                            locColor = OrganizerColors.of(context).warning;
                           }
 
                           return InkWell(

@@ -85,7 +85,6 @@ class _BoxRemovalDialogState extends State<BoxRemovalDialog> {
             controller: _reasonController,
             decoration: InputDecoration(
               hintText: l.reasonOptionalHint,
-              border: const OutlineInputBorder(),
             ),
             maxLines: 2,
             textInputAction: TextInputAction.done,

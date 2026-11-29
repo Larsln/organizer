@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import '../services/household_service.dart';
@@ -55,11 +56,31 @@ class HouseholdProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _lastHouseholdKey = 'last_household_id';
+
+  /// Opens the household used last time, or the only one there is.
+  /// Returns false if the person has to choose.
+  Future<bool> restoreHousehold() async {
+    if (_currentHousehold != null) return true;
+    await loadHouseholds();
+    if (_households.isEmpty) return false;
+
+    final prefs = await SharedPreferences.getInstance();
+    final lastId = prefs.getString(_lastHouseholdKey);
+    final match = _households.where((h) => h.id == lastId).firstOrNull ??
+        (_households.length == 1 ? _households.first : null);
+    if (match == null) return false;
+    await selectHousehold(match);
+    return true;
+  }
+
   Future<void> selectHousehold(Household household) async {
     _currentHousehold = household;
     _members = [];
     _invitations = [];
     notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastHouseholdKey, household.id);
     await loadMembers();
     await loadInvitationsForHousehold();
   }

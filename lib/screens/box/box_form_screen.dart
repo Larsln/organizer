@@ -309,7 +309,6 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.titleLabel,
                         hintText: l.boxTitleHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.inventory_2),
                       ),
                       textCapitalization: TextCapitalization.words,
@@ -332,7 +331,6 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.descriptionLabel,
                         hintText: l.descriptionHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.description_outlined),
                       ),
                       maxLines: 3,
@@ -391,7 +389,6 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                             focusNode: focusNode,
                             decoration: InputDecoration(
                               labelText: l.cabinetOptionalLabel,
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.kitchen),
                               suffixIcon: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -440,7 +437,6 @@ class _BoxFormScreenState extends State<BoxFormScreen> {
                             focusNode: focusNode,
                             decoration: InputDecoration(
                               labelText: l.parentBoxOptionalLabel,
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.inventory_2),
                               suffixIcon: Row(
                                 mainAxisSize: MainAxisSize.min,

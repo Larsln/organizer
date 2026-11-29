@@ -98,6 +98,11 @@ class _ExpandableFabState extends State<ExpandableFab>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: List.generate(widget.actions.length, (i) {
                       final action = widget.actions[i];
+                      final onAction = ThemeData.estimateBrightnessForColor(
+                                  action.color) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : const Color(0xFF1C1B19);
                       return FadeTransition(
                         opacity: _expandAnimation,
                         child: SizeTransition(
@@ -111,10 +116,10 @@ class _ExpandableFabState extends State<ExpandableFab>
                                 elevation: 4,
                                 shadowColor:
                                     action.color.withValues(alpha: 0.4),
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(14),
                                 color: action.color,
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(14),
                                   onTap: () {
                                     _close();
                                     action.onPressed();
@@ -126,13 +131,13 @@ class _ExpandableFabState extends State<ExpandableFab>
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(action.icon,
-                                            size: 20, color: Colors.white),
+                                            size: 20, color: onAction),
                                         const SizedBox(width: 10),
                                         Text(
                                           action.label,
                                           style: theme.textTheme.labelLarge
                                               ?.copyWith(
-                                            color: Colors.white,
+                                            color: onAction,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),

@@ -65,6 +65,7 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                 ),
               );
               if (confirmed != true || !context.mounted) return;
+              context.read<HouseholdProvider>().clearCurrentHousehold();
               await context.read<AuthProvider>().signOut();
               if (context.mounted) context.go('/login');
             },
@@ -160,8 +161,10 @@ class _HouseholdListScreenState extends State<HouseholdListScreen> {
                         onTap: () async {
                           await householdProvider
                               .selectHousehold(household);
+                          // Home is the root screen: replace the stack so
+                          // "back" never leads to this list again.
                           if (context.mounted) {
-                            context.push('/home');
+                            context.go('/home');
                           }
                         },
                       ),

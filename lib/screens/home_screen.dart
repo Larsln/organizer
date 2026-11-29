@@ -4,23 +4,24 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/box.dart';
-import '../models/box_removal.dart';
 import '../models/cabinet.dart';
-import '../widgets/entity_card.dart';
-import '../widgets/expandable_fab.dart';
+import '../models/household.dart';
 import '../models/item.dart';
-import '../models/item_removal.dart';
 import '../providers/household_provider.dart';
 import '../services/box_removal_service.dart';
 import '../services/box_service.dart';
 import '../services/cabinet_service.dart';
 import '../services/item_location_service.dart';
-import '../services/item_service.dart';
 import '../services/removal_service.dart';
-import 'removal/box_return_dialog.dart';
-import 'removal/return_dialog.dart';
-import '../utils/id_format.dart';
+import '../theme/app_theme.dart';
+import '../widgets/entity_card.dart';
+import 'removal/out_tab.dart';
 
+/// The start screen and the place "back" always ends.
+///
+/// One scrolling page instead of tabs: what is out, then the cabinets, then
+/// whatever has no fixed place. The three things people do all the time sit
+/// in a bar under the thumb: add, search, scan.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -29,18 +30,150 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
+  final _cabinetService = CabinetService();
+  final _boxService = BoxService();
+  final _locationService = ItemLocationService();
+  final _removalService = RemovalService();
+  final _boxRemovalService = BoxRemovalService();
+
+  bool _restoring = true;
+  String? _loadedHouseholdId;
+
+  List<Cabinet> _cabinets = [];
+  List<ItemBox> _looseBoxes = [];
+  List<Item> _looseItems = [];
+  List<String> _outTitles = [];
+  bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
+    _restore();
+  }
+
+  /// Without a household this opens the one used last; only if there is
+  /// none to open does it hand over to the household list.
+  Future<void> _restore() async {
+    final provider = context.read<HouseholdProvider>();
+    final ok = await provider.restoreHousehold();
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _restoring = false);
+    } else {
+      context.go('/households');
+    }
+  }
+
+  Future<void> _load() async {
+    final householdId = _loadedHouseholdId;
+    if (householdId == null) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final results = await Future.wait([
+        _cabinetService.getCabinets(householdId),
+        _boxService.getBoxes(householdId, looseOnly: true),
+        _locationService.getDistributedLooseItems(),
+        _removalService.getActiveRemovals(householdId),
+        _boxRemovalService.getActiveBoxRemovals(householdId),
+      ]);
+      if (!mounted || householdId != _loadedHouseholdId) return;
+
+      final outTitles = <String>{
+        for (final r in results[3] as List) (r.itemTitle as String?) ?? '',
+        for (final r in results[4] as List) (r.boxTitle as String?) ?? '',
+      }..remove('');
+
+      setState(() {
+        _cabinets = results[0] as List<Cabinet>;
+        _looseBoxes = results[1] as List<ItemBox>;
+        _looseItems = results[2] as List<Item>;
+        _outTitles = outTitles.toList();
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _open(String route) async {
+    await context.push(route);
+    if (mounted) _load();
+  }
+
+  void _showHouseholdMenu(Household household) {
+    final l = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.group_outlined),
+              title: Text(l.householdSettingsTooltip),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                context.push('/households/${household.id}/settings');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: Text(l.switchHousehold),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                context.push('/households');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCreateMenu() {
+    final l = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (icon, label, route) in [
+              (Icons.sell_outlined, l.createItem, '/items/create'),
+              (Icons.inventory_2_outlined, l.createBox, '/boxes/create'),
+              (Icons.kitchen_outlined, l.createCabinet, '/cabinets/create'),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _open(route);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final householdProvider = context.watch<HouseholdProvider>();
-    final household = householdProvider.currentHousehold;
+    final household = context.watch<HouseholdProvider>().currentHousehold;
+
+    if (household == null && _restoring) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     if (household == null) {
       return Scaffold(
@@ -60,783 +193,324 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final pages = [
-      _OverviewTab(householdId: household.id),
-      const SizedBox.shrink(), // Scan tab – opens /scan directly
-      _RemovedItemsTab(householdId: household.id),
-    ];
-
-    void goBack() {
-      householdProvider.clearCurrentHousehold();
-      context.pop();
+    if (household.id != _loadedHouseholdId) {
+      _loadedHouseholdId = household.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     }
 
     return PopScope(
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) householdProvider.clearCurrentHousehold();
-      },
+      // The root screen: there is nothing to go back to.
+      canPop: false,
       child: Scaffold(
-      appBar: AppBar(
-        title: Text(household.name),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l.backToHouseholdsTooltip,
-          onPressed: goBack,
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.group_outlined),
-            tooltip: l.householdSettingsTooltip,
-            onPressed: () =>
-                context.push('/households/${household.id}/settings'),
-          ),
-        ],
-      ),
-      body: pages[_currentIndex],
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _currentIndex == 0
-          ? ExpandableFab(
-              actions: [
-                ExpandableFabAction(
-                  icon: Icons.kitchen,
-                  label: l.createCabinet,
-                  color: const Color(0xFF00897B),
-                  onPressed: () => context.push('/cabinets/create'),
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              children: [
+                _HouseholdTitle(
+                  name: household.name,
+                  onTap: () => _showHouseholdMenu(household),
                 ),
-                ExpandableFabAction(
-                  icon: Icons.inventory_2,
-                  label: l.createBox,
-                  color: const Color(0xFF5C6BC0),
-                  onPressed: () => context.push('/boxes/create'),
-                ),
-                ExpandableFabAction(
-                  icon: Icons.label_outline,
-                  label: l.createItem,
-                  color: const Color(0xFFEF6C00),
-                  onPressed: () => context.push('/items/create'),
-                ),
+                const SizedBox(height: 20),
+                ..._content(l),
               ],
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          if (index == 1) {
-            context.push('/scan');
-          } else {
-            setState(() => _currentIndex = index);
-          }
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.dashboard_outlined),
-            selectedIcon: const Icon(Icons.dashboard),
-            label: l.navOverview,
+            ),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.qr_code_scanner_outlined),
-            selectedIcon: const Icon(Icons.qr_code_scanner),
-            label: l.navScan,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.delete_outline),
-            selectedIcon: const Icon(Icons.delete),
-            label: l.navRemoved,
-          ),
-        ],
+        ),
+        bottomNavigationBar: _ActionBar(
+          onCreate: _showCreateMenu,
+          onSearch: () => _open('/search'),
+          onScan: () => _open('/scan'),
+        ),
       ),
-    ));
-  }
-}
-
-class _OverviewTab extends StatefulWidget {
-  final String householdId;
-
-  const _OverviewTab({required this.householdId});
-
-  @override
-  State<_OverviewTab> createState() => _OverviewTabState();
-}
-
-class _OverviewTabState extends State<_OverviewTab>
-    with SingleTickerProviderStateMixin {
-  final _cabinetService = CabinetService();
-  final _boxService = BoxService();
-  final _locationService = ItemLocationService();
-
-  late final TabController _tabController;
-  List<Cabinet> _cabinets = [];
-  List<ItemBox> _freeBoxes = [];
-  List<Item> _freeItems = [];
-  bool _isLoading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _loadData();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final results = await Future.wait([
-        _cabinetService.getCabinets(widget.householdId),
-        _boxService.getBoxes(widget.householdId, looseOnly: true),
-        _locationService.getDistributedLooseItems(),
-      ]);
-      if (mounted) {
-        setState(() {
-          _cabinets = results[0] as List<Cabinet>;
-          _freeBoxes = results[1] as List<ItemBox>;
-          _freeItems = results[2] as List<Item>;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Column(
-      children: [
-        // Search bar
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: SearchBar(
-            hintText: l.searchBarHint,
-            leading: const Padding(
-              padding: EdgeInsets.only(left: 8),
-              child: Icon(Icons.search),
-            ),
-            padding: WidgetStateProperty.all(
-              const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            onTap: () => context.push('/search'),
-          ),
-        ),
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: l.tabCabinets),
-            Tab(text: l.tabFreeBoxes),
-            Tab(text: l.tabFreeItems),
-          ],
-        ),
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(_error!,
-                              style: TextStyle(color: colorScheme.error)),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                              onPressed: _loadData, child: Text(l.retry)),
-                        ],
-                      ),
-                    )
-                  : TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildCabinetList(l, colorScheme),
-                        _buildFreeBoxList(l, colorScheme),
-                        _buildFreeItemList(l, colorScheme),
-                      ],
-                    ),
-        ),
-      ],
     );
   }
 
-  Widget _buildCabinetList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_cabinets.isEmpty) {
-      return _buildEmpty(
-        colorScheme,
-        Icons.kitchen_outlined,
-        l.noCabinetsYet,
-        l.noCabinetsSubtitle,
-      );
+  List<Widget> _content(AppLocalizations l) {
+    final theme = Theme.of(context);
+
+    if (_loading && _cabinets.isEmpty && _looseBoxes.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 96),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
     }
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _cabinets.length,
-        itemBuilder: (context, index) {
-          final cabinet = _cabinets[index];
-          return Padding(
+
+    if (_failed) {
+      return [
+        const SizedBox(height: 64),
+        Text(l.homeLoadFailed, textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        Center(child: FilledButton(onPressed: _load, child: Text(l.retry))),
+      ];
+    }
+
+    final nothingYet =
+        _cabinets.isEmpty && _looseBoxes.isEmpty && _looseItems.isEmpty;
+
+    return [
+      if (_outTitles.isNotEmpty) ...[
+        _OutSummary(titles: _outTitles, onTap: () => _open('/removals')),
+        const SizedBox(height: 24),
+      ],
+      if (nothingYet) ...[
+        const SizedBox(height: 48),
+        Icon(Icons.kitchen_outlined,
+            size: 56, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 16),
+        Text(l.noCabinetsYet,
+            textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          l.noCabinetsSubtitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ],
+      if (_cabinets.isNotEmpty) ...[
+        _SectionTitle(l.tabCabinets),
+        for (final cabinet in _cabinets)
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: CabinetCard(
               cabinet: cabinet,
-              onTap: () async {
-                await context.push('/cabinets/${cabinet.id}');
-                _loadData();
-              },
+              onTap: () => _open('/cabinets/${cabinet.id}'),
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFreeBoxList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_freeBoxes.isEmpty) {
-      return _buildEmpty(
-        colorScheme,
-        Icons.inventory_2_outlined,
-        l.noFreeBoxes,
-        l.noFreeBoxesSubtitle,
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _freeBoxes.length,
-        itemBuilder: (context, index) {
-          final box = _freeBoxes[index];
-          return Padding(
+          ),
+        const SizedBox(height: 16),
+      ],
+      if (_looseBoxes.isNotEmpty) ...[
+        _SectionTitle(l.homeLooseBoxes),
+        for (final box in _looseBoxes)
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: BoxCard(
               box: box,
-              onTap: () async {
-                await context.push('/boxes/${box.id}');
-                _loadData();
-              },
-              onChanged: _loadData,
+              onTap: () => _open('/boxes/${box.id}'),
+              onChanged: _load,
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFreeItemList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_freeItems.isEmpty) {
-      return _buildEmpty(
-        colorScheme,
-        Icons.label_outline,
-        l.noFreeItems,
-        l.noFreeItemsSubtitle,
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _freeItems.length,
-        itemBuilder: (context, index) {
-          final item = _freeItems[index];
-          return Padding(
+          ),
+        const SizedBox(height: 16),
+      ],
+      if (_looseItems.isNotEmpty) ...[
+        _SectionTitle(l.homeLooseItems),
+        for (final item in _looseItems)
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: ItemCard(
               item: item,
-              onTap: () async {
-                await context.push('/items/${item.id}');
-                _loadData();
-              },
-              onRemoved: _loadData,
+              onTap: () => _open('/items/${item.id}'),
+              onRemoved: _load,
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildEmpty(
-      ColorScheme colorScheme, IconData icon, String title, String subtitle) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 64, color: colorScheme.onSurfaceVariant),
-          const SizedBox(height: 16),
-          Text(title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          Text(subtitle,
-              textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
-        ],
-      ),
-    );
+          ),
+      ],
+    ];
   }
 }
 
-class _RemovedItemsTab extends StatefulWidget {
-  final String householdId;
+/// The household name as the page title; tapping it opens settings and
+/// switching, which are needed too rarely to deserve their own buttons.
+class _HouseholdTitle extends StatelessWidget {
+  final String name;
+  final VoidCallback onTap;
 
-  const _RemovedItemsTab({required this.householdId});
-
-  @override
-  State<_RemovedItemsTab> createState() => _RemovedItemsTabState();
-}
-
-class _RemovedItemsTabState extends State<_RemovedItemsTab>
-    with SingleTickerProviderStateMixin {
-  final _removalService = RemovalService();
-  final _boxRemovalService = BoxRemovalService();
-  final _itemService = ItemService();
-
-  List<_GroupedItemRemoval> _groupedItems = [];
-  List<BoxRemoval> _boxRemovals = [];
-  bool _isLoading = true;
-  String? _error;
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _loadRemovals();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  /// Groups removals by (itemId, fromCabinetId, fromBoxId) so each
-  /// item+location combination gets its own entry, then sorts by item title.
-  List<_GroupedItemRemoval> _groupByItemLocation(List<ItemRemoval> removals) {
-    final map = <String, List<ItemRemoval>>{};
-    for (final r in removals) {
-      final key = '${r.itemId}|${r.fromCabinetId ?? ''}|${r.fromBoxId ?? ''}';
-      map.putIfAbsent(key, () => []).add(r);
-    }
-    return map.entries.map((e) {
-      final list = e.value;
-      final first = list.first;
-      final totalOut = list.fold<int>(0, (sum, r) => sum + r.quantityOut);
-      return _GroupedItemRemoval(
-        itemId: first.itemId,
-        itemTitle: first.itemTitle ?? '',
-        itemNumber: first.itemNumber,
-        totalOut: totalOut,
-        removals: list,
-        hasTemporary: list.any((r) => r.removalType == RemovalType.temporary),
-        fromCabinetId: first.fromCabinetId,
-        fromBoxId: first.fromBoxId,
-        fromCabinetTitle: first.fromCabinetTitle,
-        fromCabinetContainerNumber: first.fromCabinetContainerNumber,
-        fromBoxTitle: first.fromBoxTitle,
-        fromBoxContainerNumber: first.fromBoxContainerNumber,
-      );
-    }).toList()
-      ..sort((a, b) {
-        final cmp = a.itemTitle.compareTo(b.itemTitle);
-        if (cmp != 0) return cmp;
-        // Same item: sort by location label for consistent ordering
-        return a.locationKey.compareTo(b.locationKey);
-      });
-  }
-
-  Future<void> _loadRemovals() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final results = await Future.wait([
-        _removalService.getActiveRemovals(widget.householdId),
-        _boxRemovalService.getActiveBoxRemovals(widget.householdId),
-      ]);
-      if (mounted) {
-        setState(() {
-          _groupedItems = _groupByItemLocation(results[0] as List<ItemRemoval>);
-          _boxRemovals = results[1] as List<BoxRemoval>;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = AppLocalizations.of(context)!.failedToLoadRemovals;
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _showReturnDialog(_GroupedItemRemoval group) async {
-    final temporaryRemovals = group.removals
-        .where((r) => r.removalType == RemovalType.temporary)
-        .toList();
-    if (temporaryRemovals.isEmpty) return;
-
-    try {
-      final item = await _itemService.getItem(group.itemId);
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => ReturnDialog(
-          item: item,
-          removals: temporaryRemovals,
-          onCompleted: _loadRemovals,
-        ),
-      );
-    } catch (_) {}
-  }
-
-  void _showBoxReturnDialog(BoxRemoval removal) {
-    showDialog(
-      context: context,
-      builder: (ctx) => BoxReturnDialog(
-        removal: removal,
-        onCompleted: _loadRemovals,
-      ),
-    );
-  }
+  const _HouseholdTitle({required this.name, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(_error!, style: TextStyle(color: colorScheme.error)),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _loadRemovals, child: Text(l.retry)),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: l.tabAll),
-            Tab(text: l.itemsTitle),
-            Tab(text: l.boxesTitle),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
+    final theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        key: const Key('home-household'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Alle
-              _buildCombinedList(l, colorScheme),
-              // Gegenstände
-              _buildItemList(l, colorScheme),
-              // Kisten
-              _buildBoxList(l, colorScheme),
+              Flexible(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineMedium,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.expand_more, color: theme.colorScheme.onSurfaceVariant),
             ],
           ),
         ),
-      ],
-    );
-  }
-
-  List<Widget> _buildGroupedItemCards(List<_GroupedItemRemoval> groups) {
-    final widgets = <Widget>[];
-    for (var i = 0; i < groups.length; i++) {
-      final g = groups[i];
-      final isFirst =
-          i == 0 || groups[i - 1].itemId != g.itemId;
-      final isLast =
-          i == groups.length - 1 || groups[i + 1].itemId != g.itemId;
-      widgets.add(_GroupedItemRemovalCard(
-        group: g,
-        onReturnTap: g.hasTemporary ? () => _showReturnDialog(g) : null,
-        onItemTap: () => context.push('/items/${g.itemId}'),
-        isFirstOfItem: isFirst,
-        isLastOfItem: isLast,
-      ));
-    }
-    return widgets;
-  }
-
-  Widget _buildCombinedList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_groupedItems.isEmpty && _boxRemovals.isEmpty) {
-      return _buildEmpty(l, colorScheme, l.noRemovedItems, l.noRemovedItemsSubtitle);
-    }
-    return RefreshIndicator(
-      onRefresh: _loadRemovals,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ..._buildGroupedItemCards(_groupedItems),
-          ..._boxRemovals.map((r) => _BoxRemovalCard(
-                removal: r,
-                onReturnTap: () => _showBoxReturnDialog(r),
-              )),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItemList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_groupedItems.isEmpty) {
-      return _buildEmpty(l, colorScheme, l.noRemovedItems, l.noRemovedItemsSubtitle);
-    }
-    return RefreshIndicator(
-      onRefresh: _loadRemovals,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: _buildGroupedItemCards(_groupedItems),
-      ),
-    );
-  }
-
-  Widget _buildBoxList(AppLocalizations l, ColorScheme colorScheme) {
-    if (_boxRemovals.isEmpty) {
-      return _buildEmpty(l, colorScheme, l.noRemovedBoxes, l.noRemovedBoxesSubtitle);
-    }
-    return RefreshIndicator(
-      onRefresh: _loadRemovals,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: _boxRemovals
-            .map((r) => _BoxRemovalCard(
-                  removal: r,
-                  onReturnTap: () => _showBoxReturnDialog(r),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
-  Widget _buildEmpty(AppLocalizations l, ColorScheme colorScheme,
-      String title, String subtitle) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.assignment_return_outlined,
-              size: 64, color: colorScheme.onSurfaceVariant),
-          const SizedBox(height: 16),
-          Text(title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          Text(subtitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
-        ],
       ),
     );
   }
 }
 
-class _GroupedItemRemoval {
-  final String itemId;
-  final String itemTitle;
-  final int? itemNumber;
-  final int totalOut;
-  final List<ItemRemoval> removals;
-  final bool hasTemporary;
-  final String? fromCabinetId;
-  final String? fromBoxId;
-  final String? fromCabinetTitle;
-  final String? fromCabinetContainerNumber;
-  final String? fromBoxTitle;
-  final String? fromBoxContainerNumber;
+class _SectionTitle extends StatelessWidget {
+  final String text;
 
-  const _GroupedItemRemoval({
-    required this.itemId,
-    required this.itemTitle,
-    required this.itemNumber,
-    required this.totalOut,
-    required this.removals,
-    required this.hasTemporary,
-    this.fromCabinetId,
-    this.fromBoxId,
-    this.fromCabinetTitle,
-    this.fromCabinetContainerNumber,
-    this.fromBoxTitle,
-    this.fromBoxContainerNumber,
-  });
+  const _SectionTitle(this.text);
 
-  /// Composite key for sorting entries of the same item.
-  String get locationKey =>
-      '${fromCabinetId ?? ''}|${fromBoxId ?? ''}';
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
 }
 
-class _GroupedItemRemovalCard extends StatelessWidget {
-  final _GroupedItemRemoval group;
-  final VoidCallback? onReturnTap;
-  final VoidCallback onItemTap;
-  /// Whether this card is the first entry for its item (shows the item badge).
-  final bool isFirstOfItem;
-  /// Whether this card is the last entry for its item (adds bottom margin).
-  final bool isLastOfItem;
+/// One line that says what is out right now and leads to the full list.
+class _OutSummary extends StatelessWidget {
+  final List<String> titles;
+  final VoidCallback onTap;
 
-  const _GroupedItemRemovalCard({
-    required this.group,
-    this.onReturnTap,
-    required this.onItemTap,
-    this.isFirstOfItem = true,
-    this.isLastOfItem = true,
-  });
-
-  String _locationLabel(AppLocalizations l) {
-    if (group.fromBoxId != null && group.fromBoxTitle != null) {
-      final code = group.fromBoxContainerNumber != null
-          ? containerAlphaCode(group.fromBoxContainerNumber!)
-          : '';
-      return '$code ${group.fromBoxTitle}'.trim();
-    }
-    if (group.fromCabinetId != null && group.fromCabinetTitle != null) {
-      final code = group.fromCabinetContainerNumber != null
-          ? containerAlphaCode(group.fromCabinetContainerNumber!)
-          : '';
-      return '$code ${group.fromCabinetTitle}'.trim();
-    }
-    return l.locationLoose;
-  }
+  const _OutSummary({required this.titles, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final accent = Colors.red.shade600;
-    final numberText =
-        group.itemNumber != null ? toAlphaCode(group.itemNumber!) : '?';
-    final locLabel = _locationLabel(l);
+    final colors = OrganizerColors.of(context);
+    final shown = titles.take(2).join(', ');
+    final more = titles.length - 2;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        top: isFirstOfItem ? 0 : 1,
-        bottom: isLastOfItem ? 8 : 0,
-      ),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        elevation: isFirstOfItem ? 1 : 0.5,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(isFirstOfItem ? 12 : 4),
-            bottom: Radius.circular(isLastOfItem ? 12 : 4),
-          ),
-        ),
-        child: InkWell(
-          onTap: onItemTap,
+    return Card(
+      key: const Key('home-out'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(width: 4, height: 64, color: accent),
-              const SizedBox(width: 10),
-              if (isFirstOfItem)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: accent.withValues(alpha: 0.4), width: 1.5),
-                  ),
-                  child: Text(
-                    numberText,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: accent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                )
-              else
-                // Indent for grouped entries without badge
-                const SizedBox(width: 40),
-              const SizedBox(width: 12),
+              Icon(Icons.outbox_outlined, color: colors.out),
+              const SizedBox(width: 14),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isFirstOfItem)
-                        Text(
-                          group.itemTitle,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      if (!isFirstOfItem)
-                        const SizedBox(height: 2),
-                      Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.homeOutCount(titles.length),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(color: colors.out),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      more > 0 ? l.homeOutMore(shown, more) : shown,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right,
+                  color: theme.colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Add, search and scan, in reach of the thumb.
+class _ActionBar extends StatelessWidget {
+  final VoidCallback onCreate;
+  final VoidCallback onSearch;
+  final VoidCallback onScan;
+
+  const _ActionBar({
+    required this.onCreate,
+    required this.onSearch,
+    required this.onScan,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const height = 54.0;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: height,
+                height: height,
+                child: IconButton.outlined(
+                  key: const Key('home-create'),
+                  onPressed: onCreate,
+                  tooltip: l.add,
+                  style: IconButton.styleFrom(
+                    shape: shape,
+                    side: BorderSide(color: scheme.outlineVariant),
+                    backgroundColor: scheme.surfaceContainerLow,
+                  ),
+                  icon: const Icon(Icons.add),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Material(
+                  color: scheme.surfaceContainer,
+                  shape: shape.copyWith(
+                    side: BorderSide(color: scheme.outlineVariant),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const Key('home-search'),
+                    onTap: onSearch,
+                    child: SizedBox(
+                      height: height,
+                      child: Row(
                         children: [
-                          Icon(
-                            group.fromBoxId != null
-                                ? Icons.inventory_2
-                                : group.fromCabinetId != null
-                                    ? Icons.kitchen
-                                    : Icons.help_outline,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 14),
+                          Icon(Icons.search, color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              '${l.removalFromLocation(locLabel)} · ${l.quantityOut(group.totalOut)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                              l.homeSearch,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: scheme.onSurfaceVariant),
                             ),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-              if (onReturnTap != null)
-                IconButton(
-                  icon: const Icon(Icons.input),
-                  onPressed: onReturnTap,
+              const SizedBox(width: 10),
+              SizedBox(
+                height: height,
+                child: FilledButton.icon(
+                  key: const Key('home-scan'),
+                  onPressed: onScan,
+                  style: FilledButton.styleFrom(shape: shape),
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: Text(l.navScan),
                 ),
-              if (onReturnTap == null) ...[
-                const Icon(Icons.chevron_right, size: 20),
-                const SizedBox(width: 8),
-              ],
+              ),
             ],
           ),
         ),
@@ -845,78 +519,19 @@ class _GroupedItemRemovalCard extends StatelessWidget {
   }
 }
 
-class _BoxRemovalCard extends StatelessWidget {
-  final BoxRemoval removal;
-  final VoidCallback onReturnTap;
-
-  const _BoxRemovalCard({required this.removal, required this.onReturnTap});
+/// The full list of what is out, opened from the start screen.
+class OutScreen extends StatelessWidget {
+  const OutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: colorScheme.secondaryContainer,
-            child: Row(
-              children: [
-                Icon(Icons.inventory_2,
-                    size: 16, color: colorScheme.onSecondaryContainer),
-                const SizedBox(width: 8),
-                Text(
-                  l.boxFallbackTitle,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colorScheme.onSecondaryContainer,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
-                  onTap: () => context.push('/boxes/${removal.boxId}'),
-                  child: Text(
-                    removal.boxTitle ?? 'Box ${removal.boxNumber != null ? containerAlphaCode(removal.boxNumber!) : ''}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-                if (removal.reason.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(l.reasonPrefix(removal.reason),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colorScheme.onSurfaceVariant)),
-                ],
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: onReturnTap,
-                    icon: const Icon(Icons.input, size: 18),
-                    label: Text(l.returnBox),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final household = context.watch<HouseholdProvider>().currentHousehold;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.navRemoved)),
+      body: household == null
+          ? const SizedBox.shrink()
+          : OutTab(householdId: household.id),
     );
   }
 }

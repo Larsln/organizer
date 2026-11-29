@@ -145,6 +145,17 @@ class RemovalService {
         .fold<int>(0, (sum, e) => sum + ((e['quantity_out'] as num).toInt()));
   }
 
+  /// What is out of [itemId] right now and can be put back. Things that
+  /// left for good (given away, used up) are not part of this.
+  Future<List<ItemRemoval>> getActiveRemovalsForItem(String itemId) async {
+    final data = await _client
+        .from('active_removals')
+        .select()
+        .eq('item_id', itemId)
+        .order('removed_at', ascending: false);
+    return (data as List).map((e) => ItemRemoval.fromJson(e)).toList();
+  }
+
   Future<List<ItemRemoval>> getRemovalsByItem(String itemId) async {
     final data = await _client
         .from('item_removals')

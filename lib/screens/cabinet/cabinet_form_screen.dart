@@ -150,7 +150,6 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.titleLabel,
                         hintText: l.cabinetTitleHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.kitchen),
                       ),
                       textCapitalization: TextCapitalization.words,
@@ -173,7 +172,6 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.locationLabel,
                         hintText: l.locationHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.location_on_outlined),
                       ),
                       textCapitalization: TextCapitalization.words,
@@ -184,7 +182,6 @@ class _CabinetFormScreenState extends State<CabinetFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.descriptionLabel,
                         hintText: l.descriptionHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.description_outlined),
                       ),
                       maxLines: 3,

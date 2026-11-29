@@ -182,7 +182,6 @@ class _LabelTabState extends State<_LabelTab>
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
                     hintText: widget.isTag ? l.newTagHint : l.newCategoryHint,
-                    border: const OutlineInputBorder(),
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                   ),

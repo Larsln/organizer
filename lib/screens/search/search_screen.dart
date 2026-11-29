@@ -155,6 +155,10 @@ class _SearchScreenState extends State<SearchScreen> {
         }
       }
 
+      // Only a hit on the code itself may jump straight to the entity;
+      // a word like "Akku" is also valid base-36 and must stay a title search.
+      final codeMatches = List<SearchResult>.of(results);
+
       // Also search by title (ilike) across all three tables
       final titleQuery = '%$trimmed%';
 
@@ -205,8 +209,8 @@ class _SearchScreenState extends State<SearchScreen> {
         });
 
         // If exactly one code match, navigate directly
-        if (entityNumber != null && results.length == 1) {
-          context.push(results.first.route);
+        if (codeMatches.length == 1 && results.length == 1) {
+          context.push(codeMatches.first.route);
         }
       }
     } catch (e) {
@@ -229,7 +233,6 @@ class _SearchScreenState extends State<SearchScreen> {
         title: TextField(
           controller: _searchController,
           focusNode: _focusNode,
-          textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
             hintText: l.searchCodeOrTitle,
             border: InputBorder.none,

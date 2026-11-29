@@ -731,7 +731,7 @@ abstract class AppLocalizations {
   /// No description provided for @navRemoved.
   ///
   /// In en, this message translates to:
-  /// **'Taken Out'**
+  /// **'Out'**
   String get navRemoved;
 
   /// No description provided for @searchBarHint.
@@ -2011,6 +2011,468 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'from {location}'**
   String removalFromLocation(String location);
+
+  /// No description provided for @brotherPrintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Print label'**
+  String get brotherPrintLabel;
+
+  /// No description provided for @brotherPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get brotherPdf;
+
+  /// No description provided for @brotherSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for Brother printers…'**
+  String get brotherSearching;
+
+  /// No description provided for @brotherConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {name}…'**
+  String brotherConnecting(String name);
+
+  /// No description provided for @brotherPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing on {mm} mm tape…'**
+  String brotherPrinting(int mm);
+
+  /// No description provided for @brotherDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Label printed'**
+  String get brotherDone;
+
+  /// No description provided for @brotherPickPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Several printers found. Which one should print?'**
+  String get brotherPickPrinter;
+
+  /// No description provided for @brotherNoPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'No Brother printer found. Switch the printer on and pair it via Bluetooth.'**
+  String get brotherNoPrinter;
+
+  /// No description provided for @brotherPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair printer'**
+  String get brotherPair;
+
+  /// No description provided for @brotherSearchAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get brotherSearchAgain;
+
+  /// No description provided for @brotherOtherPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for another printer'**
+  String get brotherOtherPrinter;
+
+  /// No description provided for @brotherErrorConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to {name}. Is the printer switched on and nearby?'**
+  String brotherErrorConnect(String name);
+
+  /// No description provided for @brotherErrorNoTape.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no tape in the printer.'**
+  String get brotherErrorNoTape;
+
+  /// No description provided for @brotherErrorCoverOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer cover is open.'**
+  String get brotherErrorCoverOpen;
+
+  /// No description provided for @brotherErrorBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer is busy.'**
+  String get brotherErrorBusy;
+
+  /// No description provided for @brotherErrorJam.
+  ///
+  /// In en, this message translates to:
+  /// **'The tape is jammed or cannot be fed.'**
+  String get brotherErrorJam;
+
+  /// No description provided for @brotherErrorBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer battery is too low.'**
+  String get brotherErrorBattery;
+
+  /// No description provided for @brotherErrorUnknownTape.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer does not report a tape it can print on.'**
+  String get brotherErrorUnknownTape;
+
+  /// No description provided for @brotherErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This printer is not supported. Brother P-touch printers (PT series) work.'**
+  String get brotherErrorUnsupported;
+
+  /// No description provided for @brotherErrorCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing was cancelled.'**
+  String get brotherErrorCanceled;
+
+  /// No description provided for @brotherErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'The label could not be printed.'**
+  String get brotherErrorGeneric;
+
+  /// No description provided for @labelFormatFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Code + text'**
+  String get labelFormatFull;
+
+  /// No description provided for @labelFormatCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code only'**
+  String get labelFormatCode;
+
+  /// No description provided for @labelFormatMini.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini'**
+  String get labelFormatMini;
+
+  /// No description provided for @actionTakeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out'**
+  String get actionTakeOut;
+
+  /// No description provided for @actionPutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Put back'**
+  String get actionPutBack;
+
+  /// No description provided for @moveSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {name}'**
+  String moveSheetTitle(String name);
+
+  /// No description provided for @moveQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'How many? ({max} available)'**
+  String moveQuantity(int max);
+
+  /// No description provided for @moveScanTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan destination'**
+  String get moveScanTarget;
+
+  /// No description provided for @moveSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search cabinet or box'**
+  String get moveSearchHint;
+
+  /// No description provided for @moveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This is where it is now'**
+  String get moveCurrent;
+
+  /// No description provided for @moveScanNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'The scanned code is not a possible destination.'**
+  String get moveScanNoTarget;
+
+  /// No description provided for @moveNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No cabinet or box matches “{query}”.'**
+  String moveNoMatch(String query);
+
+  /// No description provided for @moveLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The destinations could not be loaded.'**
+  String get moveLoadFailed;
+
+  /// No description provided for @movedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now in {target}.'**
+  String movedTo(String name, String target);
+
+  /// No description provided for @movedLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now has no fixed place.'**
+  String movedLoose(String name);
+
+  /// No description provided for @moveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving did not work.'**
+  String get moveFailed;
+
+  /// No description provided for @moveFailedGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work.'**
+  String get moveFailedGeneric;
+
+  /// No description provided for @switchHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch household'**
+  String get switchHousehold;
+
+  /// No description provided for @removalSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out {name}'**
+  String removalSheetTitle(String name);
+
+  /// No description provided for @removalAvailableAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 is in {place}.} other{{count} are in {place}.}}'**
+  String removalAvailableAt(int count, String place);
+
+  /// No description provided for @removalOf.
+  ///
+  /// In en, this message translates to:
+  /// **'of {count}'**
+  String removalOf(int count);
+
+  /// No description provided for @removalAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String removalAll(int count);
+
+  /// No description provided for @removalComesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back'**
+  String get removalComesBack;
+
+  /// No description provided for @removalIsGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Is gone'**
+  String get removalIsGone;
+
+  /// No description provided for @removalWhatHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened to it?'**
+  String get removalWhatHappened;
+
+  /// No description provided for @reasonConsumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get reasonConsumed;
+
+  /// No description provided for @reasonGifted.
+  ///
+  /// In en, this message translates to:
+  /// **'Given away'**
+  String get reasonGifted;
+
+  /// No description provided for @reasonSold.
+  ///
+  /// In en, this message translates to:
+  /// **'Sold'**
+  String get reasonSold;
+
+  /// No description provided for @reasonDisposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Disposed of'**
+  String get reasonDisposed;
+
+  /// No description provided for @reasonLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost'**
+  String get reasonLost;
+
+  /// No description provided for @removalToWhom.
+  ///
+  /// In en, this message translates to:
+  /// **'To whom? (optional)'**
+  String get removalToWhom;
+
+  /// No description provided for @removalNoteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get removalNoteOptional;
+
+  /// No description provided for @removalConsequenceBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Afterwards: {inPlace} in place, {out} out. The stock stays at {total}.'**
+  String removalConsequenceBack(int inPlace, int out, int total);
+
+  /// No description provided for @removalConsequenceGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The stock goes from {from} to {to}. This will not show up under “Out”.'**
+  String removalConsequenceGone(int from, int to);
+
+  /// No description provided for @removalConsequenceLast.
+  ///
+  /// In en, this message translates to:
+  /// **'These are the last pieces. The item will be deleted afterwards.'**
+  String get removalConsequenceLast;
+
+  /// No description provided for @removalConfirmBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out {count}'**
+  String removalConfirmBack(int count);
+
+  /// No description provided for @removalConfirmGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {count} as “{reason}”'**
+  String removalConfirmGone(int count, String reason);
+
+  /// No description provided for @outSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing is not in its place right now.} other{{count} things are not in their place right now.}}'**
+  String outSummary(int count);
+
+  /// No description provided for @outEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is in its place.'**
+  String get outEmpty;
+
+  /// No description provided for @outGroupToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get outGroupToday;
+
+  /// No description provided for @outGroupWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get outGroupWeek;
+
+  /// No description provided for @outGroupMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get outGroupMonth;
+
+  /// No description provided for @outGroupOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 30 days'**
+  String get outGroupOlder;
+
+  /// No description provided for @outWholeBox.
+  ///
+  /// In en, this message translates to:
+  /// **'whole box'**
+  String get outWholeBox;
+
+  /// No description provided for @outOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{out} of {total}'**
+  String outOfTotal(int out, int total);
+
+  /// No description provided for @outPieces.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 piece} other{{count} pieces}}'**
+  String outPieces(int count);
+
+  /// No description provided for @outSinceToday.
+  ///
+  /// In en, this message translates to:
+  /// **'since today'**
+  String get outSinceToday;
+
+  /// No description provided for @outSinceDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{since yesterday} other{for {days} days}}'**
+  String outSinceDays(int days);
+
+  /// No description provided for @outBelongsTo.
+  ///
+  /// In en, this message translates to:
+  /// **'belongs in {place}'**
+  String outBelongsTo(String place);
+
+  /// No description provided for @outPutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Put back'**
+  String get outPutBack;
+
+  /// No description provided for @homeSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get homeSearch;
+
+  /// No description provided for @homeLooseBoxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Boxes without a fixed place'**
+  String get homeLooseBoxes;
+
+  /// No description provided for @homeLooseItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items without a fixed place'**
+  String get homeLooseItems;
+
+  /// No description provided for @homeLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The overview could not be loaded.'**
+  String get homeLoadFailed;
+
+  /// No description provided for @homeOutCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing out} other{{count} things out}}'**
+  String homeOutCount(int count);
+
+  /// No description provided for @homeOutMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {count} more'**
+  String homeOutMore(String names, int count);
 }
 
 class _AppLocalizationsDelegate

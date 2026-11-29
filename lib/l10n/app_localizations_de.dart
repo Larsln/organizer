@@ -345,7 +345,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navScan => 'Scannen';
 
   @override
-  String get navRemoved => 'Entnommen';
+  String get navRemoved => 'Unterwegs';
 
   @override
   String get searchBarHint => 'Gegenstände, Kisten, Schränke suchen...';
@@ -1057,5 +1057,312 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String removalFromLocation(String location) {
     return 'von $location';
+  }
+
+  @override
+  String get brotherPrintLabel => 'Etikett drucken';
+
+  @override
+  String get brotherPdf => 'PDF';
+
+  @override
+  String get brotherSearching => 'Suche Brother-Drucker …';
+
+  @override
+  String brotherConnecting(String name) {
+    return 'Verbinde mit $name …';
+  }
+
+  @override
+  String brotherPrinting(int mm) {
+    return 'Drucke auf $mm-mm-Band …';
+  }
+
+  @override
+  String get brotherDone => 'Etikett gedruckt';
+
+  @override
+  String get brotherPickPrinter =>
+      'Mehrere Drucker gefunden. Welcher soll drucken?';
+
+  @override
+  String get brotherNoPrinter =>
+      'Kein Brother-Drucker gefunden. Schalte den Drucker ein und kopple ihn per Bluetooth.';
+
+  @override
+  String get brotherPair => 'Drucker koppeln';
+
+  @override
+  String get brotherSearchAgain => 'Erneut suchen';
+
+  @override
+  String get brotherOtherPrinter => 'Anderen Drucker suchen';
+
+  @override
+  String brotherErrorConnect(String name) {
+    return 'Keine Verbindung zu $name. Ist der Drucker eingeschaltet und in der Nähe?';
+  }
+
+  @override
+  String get brotherErrorNoTape => 'Im Drucker ist kein Band eingelegt.';
+
+  @override
+  String get brotherErrorCoverOpen => 'Die Abdeckung des Druckers ist offen.';
+
+  @override
+  String get brotherErrorBusy => 'Der Drucker ist gerade beschäftigt.';
+
+  @override
+  String get brotherErrorJam =>
+      'Das Band klemmt oder lässt sich nicht einziehen.';
+
+  @override
+  String get brotherErrorBattery => 'Der Akku des Druckers ist zu schwach.';
+
+  @override
+  String get brotherErrorUnknownTape =>
+      'Der Drucker meldet kein Band, das sich bedrucken lässt.';
+
+  @override
+  String get brotherErrorUnsupported =>
+      'Dieser Drucker wird nicht unterstützt. Es funktionieren Brother-P-touch-Drucker (PT-Serie).';
+
+  @override
+  String get brotherErrorCanceled => 'Der Druck wurde abgebrochen.';
+
+  @override
+  String get brotherErrorGeneric => 'Das Etikett konnte nicht gedruckt werden.';
+
+  @override
+  String get labelFormatFull => 'Code + Text';
+
+  @override
+  String get labelFormatCode => 'Nur Code';
+
+  @override
+  String get labelFormatMini => 'Mini';
+
+  @override
+  String get actionTakeOut => 'Entnehmen';
+
+  @override
+  String get actionPutBack => 'Zurücklegen';
+
+  @override
+  String moveSheetTitle(String name) {
+    return '$name verschieben';
+  }
+
+  @override
+  String moveQuantity(int max) {
+    return 'Wie viele? ($max verfügbar)';
+  }
+
+  @override
+  String get moveScanTarget => 'Ziel scannen';
+
+  @override
+  String get moveSearchHint => 'Schrank oder Kiste suchen';
+
+  @override
+  String get moveCurrent => 'Hier ist es gerade';
+
+  @override
+  String get moveScanNoTarget => 'Der gescannte Code ist kein mögliches Ziel.';
+
+  @override
+  String moveNoMatch(String query) {
+    return 'Kein Schrank und keine Kiste passt zu „$query“.';
+  }
+
+  @override
+  String get moveLoadFailed => 'Die Ziele konnten nicht geladen werden.';
+
+  @override
+  String movedTo(String name, String target) {
+    return '$name ist jetzt in $target.';
+  }
+
+  @override
+  String movedLoose(String name) {
+    return '$name hat jetzt keinen festen Ort.';
+  }
+
+  @override
+  String get moveFailed => 'Verschieben hat nicht geklappt.';
+
+  @override
+  String get moveFailedGeneric => 'Das hat nicht geklappt.';
+
+  @override
+  String get switchHousehold => 'Haushalt wechseln';
+
+  @override
+  String removalSheetTitle(String name) {
+    return '$name entnehmen';
+  }
+
+  @override
+  String removalAvailableAt(int count, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count liegen in $place.',
+      one: '1 liegt in $place.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String removalOf(int count) {
+    return 'von $count';
+  }
+
+  @override
+  String removalAll(int count) {
+    return 'Alle $count';
+  }
+
+  @override
+  String get removalComesBack => 'Kommt zurück';
+
+  @override
+  String get removalIsGone => 'Ist weg';
+
+  @override
+  String get removalWhatHappened => 'Was ist damit passiert?';
+
+  @override
+  String get reasonConsumed => 'Verbraucht';
+
+  @override
+  String get reasonGifted => 'Verschenkt';
+
+  @override
+  String get reasonSold => 'Verkauft';
+
+  @override
+  String get reasonDisposed => 'Entsorgt';
+
+  @override
+  String get reasonLost => 'Verloren';
+
+  @override
+  String get removalToWhom => 'An wen? (optional)';
+
+  @override
+  String get removalNoteOptional => 'Notiz (optional)';
+
+  @override
+  String removalConsequenceBack(int inPlace, int out, int total) {
+    return 'Danach: $inPlace am Platz, $out unterwegs. Der Bestand bleibt bei $total.';
+  }
+
+  @override
+  String removalConsequenceGone(int from, int to) {
+    return 'Der Bestand sinkt von $from auf $to. Das taucht nicht unter „Unterwegs“ auf.';
+  }
+
+  @override
+  String get removalConsequenceLast =>
+      'Das sind die letzten Stücke. Der Gegenstand wird danach gelöscht.';
+
+  @override
+  String removalConfirmBack(int count) {
+    return '$count entnehmen';
+  }
+
+  @override
+  String removalConfirmGone(int count, String reason) {
+    return '$count als „$reason“ verbuchen';
+  }
+
+  @override
+  String outSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dinge fehlen gerade an ihrem Platz.',
+      one: '1 Sache fehlt gerade an ihrem Platz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outEmpty => 'Alles ist an seinem Platz.';
+
+  @override
+  String get outGroupToday => 'Heute';
+
+  @override
+  String get outGroupWeek => 'Diese Woche';
+
+  @override
+  String get outGroupMonth => 'Diesen Monat';
+
+  @override
+  String get outGroupOlder => 'Länger als 30 Tage';
+
+  @override
+  String get outWholeBox => 'ganze Kiste';
+
+  @override
+  String outOfTotal(int out, int total) {
+    return '$out von $total Stück';
+  }
+
+  @override
+  String outPieces(int count) {
+    return '$count Stück';
+  }
+
+  @override
+  String get outSinceToday => 'seit heute';
+
+  @override
+  String outSinceDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'seit $days Tagen',
+      one: 'seit gestern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outBelongsTo(String place) {
+    return 'gehört in $place';
+  }
+
+  @override
+  String get outPutBack => 'Zurück';
+
+  @override
+  String get homeSearch => 'Suchen';
+
+  @override
+  String get homeLooseBoxes => 'Kisten ohne festen Ort';
+
+  @override
+  String get homeLooseItems => 'Gegenstände ohne festen Ort';
+
+  @override
+  String get homeLoadFailed => 'Die Übersicht konnte nicht geladen werden.';
+
+  @override
+  String homeOutCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dinge unterwegs',
+      one: '1 Sache unterwegs',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeOutMore(String names, int count) {
+    return '$names und $count weitere';
   }
 }

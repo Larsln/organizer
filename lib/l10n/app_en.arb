@@ -140,7 +140,7 @@
   "householdSettingsTooltip": "Household Settings",
   "navOverview": "Overview",
   "navScan": "Scan",
-  "navRemoved": "Taken Out",
+  "navRemoved": "Out",
   "searchBarHint": "Search items, boxes, cabinets...",
   "summarySection": "Summary",
   "recentItemsSection": "Recently Added",
@@ -502,6 +502,206 @@
   "@removalFromLocation": {
     "placeholders": {
       "location": { "type": "String" }
+    }
+  },
+  "brotherPrintLabel": "Print label",
+  "brotherPdf": "PDF",
+  "brotherSearching": "Searching for Brother printers…",
+  "brotherConnecting": "Connecting to {name}…",
+  "@brotherConnecting": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "brotherPrinting": "Printing on {mm} mm tape…",
+  "@brotherPrinting": {
+    "placeholders": {
+      "mm": { "type": "int" }
+    }
+  },
+  "brotherDone": "Label printed",
+  "brotherPickPrinter": "Several printers found. Which one should print?",
+  "brotherNoPrinter": "No Brother printer found. Switch the printer on and pair it via Bluetooth.",
+  "brotherPair": "Pair printer",
+  "brotherSearchAgain": "Search again",
+  "brotherOtherPrinter": "Search for another printer",
+  "brotherErrorConnect": "Could not connect to {name}. Is the printer switched on and nearby?",
+  "@brotherErrorConnect": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "brotherErrorNoTape": "There is no tape in the printer.",
+  "brotherErrorCoverOpen": "The printer cover is open.",
+  "brotherErrorBusy": "The printer is busy.",
+  "brotherErrorJam": "The tape is jammed or cannot be fed.",
+  "brotherErrorBattery": "The printer battery is too low.",
+  "brotherErrorUnknownTape": "The printer does not report a tape it can print on.",
+  "brotherErrorUnsupported": "This printer is not supported. Brother P-touch printers (PT series) work.",
+  "brotherErrorCanceled": "Printing was cancelled.",
+  "brotherErrorGeneric": "The label could not be printed.",
+  "labelFormatFull": "Code + text",
+  "labelFormatCode": "Code only",
+  "labelFormatMini": "Mini",
+  "actionTakeOut": "Take out",
+  "actionPutBack": "Put back",
+  "moveSheetTitle": "Move {name}",
+  "@moveSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "moveQuantity": "How many? ({max} available)",
+  "@moveQuantity": {
+    "placeholders": {
+      "max": { "type": "int" }
+    }
+  },
+  "moveScanTarget": "Scan destination",
+  "moveSearchHint": "Search cabinet or box",
+  "moveCurrent": "This is where it is now",
+  "moveScanNoTarget": "The scanned code is not a possible destination.",
+  "moveNoMatch": "No cabinet or box matches “{query}”.",
+  "@moveNoMatch": {
+    "placeholders": {
+      "query": { "type": "String" }
+    }
+  },
+  "moveLoadFailed": "The destinations could not be loaded.",
+  "movedTo": "{name} is now in {target}.",
+  "@movedTo": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "target": { "type": "String" }
+    }
+  },
+  "movedLoose": "{name} now has no fixed place.",
+  "@movedLoose": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "moveFailed": "Moving did not work.",
+  "moveFailedGeneric": "That did not work.",
+  "switchHousehold": "Switch household",
+  "removalSheetTitle": "Take out {name}",
+  "@removalSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "removalAvailableAt": "{count, plural, =1{1 is in {place}.} other{{count} are in {place}.}}",
+  "@removalAvailableAt": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "place": { "type": "String" }
+    }
+  },
+  "removalOf": "of {count}",
+  "@removalOf": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalAll": "All {count}",
+  "@removalAll": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalComesBack": "Comes back",
+  "removalIsGone": "Is gone",
+  "removalWhatHappened": "What happened to it?",
+  "reasonConsumed": "Used up",
+  "reasonGifted": "Given away",
+  "reasonSold": "Sold",
+  "reasonDisposed": "Disposed of",
+  "reasonLost": "Lost",
+  "removalToWhom": "To whom? (optional)",
+  "removalNoteOptional": "Note (optional)",
+  "removalConsequenceBack": "Afterwards: {inPlace} in place, {out} out. The stock stays at {total}.",
+  "@removalConsequenceBack": {
+    "placeholders": {
+      "inPlace": { "type": "int" },
+      "out": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "removalConsequenceGone": "The stock goes from {from} to {to}. This will not show up under “Out”.",
+  "@removalConsequenceGone": {
+    "placeholders": {
+      "from": { "type": "int" },
+      "to": { "type": "int" }
+    }
+  },
+  "removalConsequenceLast": "These are the last pieces. The item will be deleted afterwards.",
+  "removalConfirmBack": "Take out {count}",
+  "@removalConfirmBack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalConfirmGone": "Record {count} as “{reason}”",
+  "@removalConfirmGone": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "reason": { "type": "String" }
+    }
+  },
+  "outSummary": "{count, plural, =1{1 thing is not in its place right now.} other{{count} things are not in their place right now.}}",
+  "@outSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outEmpty": "Everything is in its place.",
+  "outGroupToday": "Today",
+  "outGroupWeek": "This week",
+  "outGroupMonth": "This month",
+  "outGroupOlder": "More than 30 days",
+  "outWholeBox": "whole box",
+  "outOfTotal": "{out} of {total}",
+  "@outOfTotal": {
+    "placeholders": {
+      "out": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "outPieces": "{count, plural, =1{1 piece} other{{count} pieces}}",
+  "@outPieces": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outSinceToday": "since today",
+  "outSinceDays": "{days, plural, =1{since yesterday} other{for {days} days}}",
+  "@outSinceDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "outBelongsTo": "belongs in {place}",
+  "@outBelongsTo": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "outPutBack": "Put back",
+  "homeSearch": "Search",
+  "homeLooseBoxes": "Boxes without a fixed place",
+  "homeLooseItems": "Items without a fixed place",
+  "homeLoadFailed": "The overview could not be loaded.",
+  "homeOutCount": "{count, plural, =1{1 thing out} other{{count} things out}}",
+  "@homeOutCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeOutMore": "{names} and {count} more",
+  "@homeOutMore": {
+    "placeholders": {
+      "names": { "type": "String" },
+      "count": { "type": "int" }
     }
   }
 }

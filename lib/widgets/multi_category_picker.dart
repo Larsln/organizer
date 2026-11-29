@@ -266,7 +266,6 @@ class _MultiCategoryPickerSheetState extends State<_MultiCategoryPickerSheet> {
                         controller: _controller,
                         decoration: InputDecoration(
                           hintText: l.newCategoryHint,
-                          border: const OutlineInputBorder(),
                           isDense: true,
                         ),
                         textCapitalization: TextCapitalization.words,

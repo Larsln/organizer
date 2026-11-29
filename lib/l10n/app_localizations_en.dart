@@ -339,7 +339,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navScan => 'Scan';
 
   @override
-  String get navRemoved => 'Taken Out';
+  String get navRemoved => 'Out';
 
   @override
   String get searchBarHint => 'Search items, boxes, cabinets...';
@@ -1038,5 +1038,318 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String removalFromLocation(String location) {
     return 'from $location';
+  }
+
+  @override
+  String get brotherPrintLabel => 'Print label';
+
+  @override
+  String get brotherPdf => 'PDF';
+
+  @override
+  String get brotherSearching => 'Searching for Brother printers…';
+
+  @override
+  String brotherConnecting(String name) {
+    return 'Connecting to $name…';
+  }
+
+  @override
+  String brotherPrinting(int mm) {
+    return 'Printing on $mm mm tape…';
+  }
+
+  @override
+  String get brotherDone => 'Label printed';
+
+  @override
+  String get brotherPickPrinter =>
+      'Several printers found. Which one should print?';
+
+  @override
+  String get brotherNoPrinter =>
+      'No Brother printer found. Switch the printer on and pair it via Bluetooth.';
+
+  @override
+  String get brotherPair => 'Pair printer';
+
+  @override
+  String get brotherSearchAgain => 'Search again';
+
+  @override
+  String get brotherOtherPrinter => 'Search for another printer';
+
+  @override
+  String brotherErrorConnect(String name) {
+    return 'Could not connect to $name. Is the printer switched on and nearby?';
+  }
+
+  @override
+  String get brotherErrorNoTape => 'There is no tape in the printer.';
+
+  @override
+  String get brotherErrorCoverOpen => 'The printer cover is open.';
+
+  @override
+  String get brotherErrorBusy => 'The printer is busy.';
+
+  @override
+  String get brotherErrorJam => 'The tape is jammed or cannot be fed.';
+
+  @override
+  String get brotherErrorBattery => 'The printer battery is too low.';
+
+  @override
+  String get brotherErrorUnknownTape =>
+      'The printer does not report a tape it can print on.';
+
+  @override
+  String get brotherErrorUnsupported =>
+      'This printer is not supported. Brother P-touch printers (PT series) work.';
+
+  @override
+  String get brotherErrorCanceled => 'Printing was cancelled.';
+
+  @override
+  String get brotherErrorGeneric => 'The label could not be printed.';
+
+  @override
+  String get labelFormatFull => 'Code + text';
+
+  @override
+  String get labelFormatCode => 'Code only';
+
+  @override
+  String get labelFormatMini => 'Mini';
+
+  @override
+  String get actionTakeOut => 'Take out';
+
+  @override
+  String get actionPutBack => 'Put back';
+
+  @override
+  String moveSheetTitle(String name) {
+    return 'Move $name';
+  }
+
+  @override
+  String moveQuantity(int max) {
+    return 'How many? ($max available)';
+  }
+
+  @override
+  String get moveScanTarget => 'Scan destination';
+
+  @override
+  String get moveSearchHint => 'Search cabinet or box';
+
+  @override
+  String get moveCurrent => 'This is where it is now';
+
+  @override
+  String get moveScanNoTarget =>
+      'The scanned code is not a possible destination.';
+
+  @override
+  String moveNoMatch(String query) {
+    return 'No cabinet or box matches “$query”.';
+  }
+
+  @override
+  String get moveLoadFailed => 'The destinations could not be loaded.';
+
+  @override
+  String movedTo(String name, String target) {
+    return '$name is now in $target.';
+  }
+
+  @override
+  String movedLoose(String name) {
+    return '$name now has no fixed place.';
+  }
+
+  @override
+  String get moveFailed => 'Moving did not work.';
+
+  @override
+  String get moveFailedGeneric => 'That did not work.';
+
+  @override
+  String get switchHousehold => 'Switch household';
+
+  @override
+  String removalSheetTitle(String name) {
+    return 'Take out $name';
+  }
+
+  @override
+  String removalAvailableAt(int count, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count are in $place.',
+      one: '1 is in $place.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String removalOf(int count) {
+    return 'of $count';
+  }
+
+  @override
+  String removalAll(int count) {
+    return 'All $count';
+  }
+
+  @override
+  String get removalComesBack => 'Comes back';
+
+  @override
+  String get removalIsGone => 'Is gone';
+
+  @override
+  String get removalWhatHappened => 'What happened to it?';
+
+  @override
+  String get reasonConsumed => 'Used up';
+
+  @override
+  String get reasonGifted => 'Given away';
+
+  @override
+  String get reasonSold => 'Sold';
+
+  @override
+  String get reasonDisposed => 'Disposed of';
+
+  @override
+  String get reasonLost => 'Lost';
+
+  @override
+  String get removalToWhom => 'To whom? (optional)';
+
+  @override
+  String get removalNoteOptional => 'Note (optional)';
+
+  @override
+  String removalConsequenceBack(int inPlace, int out, int total) {
+    return 'Afterwards: $inPlace in place, $out out. The stock stays at $total.';
+  }
+
+  @override
+  String removalConsequenceGone(int from, int to) {
+    return 'The stock goes from $from to $to. This will not show up under “Out”.';
+  }
+
+  @override
+  String get removalConsequenceLast =>
+      'These are the last pieces. The item will be deleted afterwards.';
+
+  @override
+  String removalConfirmBack(int count) {
+    return 'Take out $count';
+  }
+
+  @override
+  String removalConfirmGone(int count, String reason) {
+    return 'Record $count as “$reason”';
+  }
+
+  @override
+  String outSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things are not in their place right now.',
+      one: '1 thing is not in its place right now.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outEmpty => 'Everything is in its place.';
+
+  @override
+  String get outGroupToday => 'Today';
+
+  @override
+  String get outGroupWeek => 'This week';
+
+  @override
+  String get outGroupMonth => 'This month';
+
+  @override
+  String get outGroupOlder => 'More than 30 days';
+
+  @override
+  String get outWholeBox => 'whole box';
+
+  @override
+  String outOfTotal(int out, int total) {
+    return '$out of $total';
+  }
+
+  @override
+  String outPieces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pieces',
+      one: '1 piece',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outSinceToday => 'since today';
+
+  @override
+  String outSinceDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'for $days days',
+      one: 'since yesterday',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String outBelongsTo(String place) {
+    return 'belongs in $place';
+  }
+
+  @override
+  String get outPutBack => 'Put back';
+
+  @override
+  String get homeSearch => 'Search';
+
+  @override
+  String get homeLooseBoxes => 'Boxes without a fixed place';
+
+  @override
+  String get homeLooseItems => 'Items without a fixed place';
+
+  @override
+  String get homeLoadFailed => 'The overview could not be loaded.';
+
+  @override
+  String homeOutCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things out',
+      one: '1 thing out',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeOutMore(String names, int count) {
+    return '$names and $count more';
   }
 }

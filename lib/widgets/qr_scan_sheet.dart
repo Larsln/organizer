@@ -63,13 +63,34 @@ class _QrScanSheetState extends State<_QrScanSheet> {
             ),
           ),
           Expanded(
-            child: MobileScanner(
-              controller: _controller,
-              onDetect: (capture) {
-                final value = capture.barcodes.firstOrNull?.rawValue;
-                if (value != null && value.isNotEmpty) {
-                  Navigator.of(context).pop(value);
-                }
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Only codes inside the square count; the overlay cuts out
+                // exactly the rectangle the camera reads.
+                final size = constraints.biggest;
+                final frame = Rect.fromCenter(
+                  center: size.center(Offset.zero),
+                  width: size.shortestSide * 0.7,
+                  height: size.shortestSide * 0.7,
+                );
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MobileScanner(
+                      controller: _controller,
+                      scanWindow: frame,
+                      onDetect: (capture) {
+                        final value = capture.barcodes.firstOrNull?.rawValue;
+                        if (value != null && value.isNotEmpty) {
+                          Navigator.of(context).pop(value);
+                        }
+                      },
+                    ),
+                    IgnorePointer(
+                      child: CustomPaint(painter: _FramePainter(frame)),
+                    ),
+                  ],
+                );
               },
             ),
           ),
@@ -77,4 +98,34 @@ class _QrScanSheetState extends State<_QrScanSheet> {
       ),
     );
   }
+}
+
+/// Darkens the camera picture outside [frame] and outlines the frame.
+class _FramePainter extends CustomPainter {
+  final Rect frame;
+
+  const _FramePainter(this.frame);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hole = RRect.fromRectAndRadius(frame, const Radius.circular(12));
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addRect(Offset.zero & size),
+        Path()..addRRect(hole),
+      ),
+      Paint()..color = Colors.black54,
+    );
+    canvas.drawRRect(
+      hole,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter oldDelegate) => oldDelegate.frame != frame;
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,6 +12,7 @@ import 'providers/inventory_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/scan_provider.dart';
 import 'router.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,29 +30,47 @@ Future<void> main() async {
     ),
   );
 
-  runApp(const OrganizerApp());
+  final localeProvider = LocaleProvider();
+  await localeProvider.load();
+
+  runApp(OrganizerApp(localeProvider: localeProvider));
 }
 
-class OrganizerApp extends StatelessWidget {
-  const OrganizerApp({super.key});
+class OrganizerApp extends StatefulWidget {
+  final LocaleProvider localeProvider;
+
+  const OrganizerApp({super.key, required this.localeProvider});
+
+  @override
+  State<OrganizerApp> createState() => _OrganizerAppState();
+}
+
+class _OrganizerAppState extends State<OrganizerApp> {
+  // Created once: a new GoRouter on every rebuild would throw away the whole
+  // navigation stack whenever auth or locale state notifies.
+  late final AuthProvider _authProvider = AuthProvider();
+  late final GoRouter _router = createRouter(_authProvider);
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _authProvider.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => LocaleProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()..init()),
+        ChangeNotifierProvider.value(value: widget.localeProvider),
+        ChangeNotifierProvider.value(value: _authProvider),
         ChangeNotifierProvider(create: (_) => HouseholdProvider()),
         ChangeNotifierProvider(create: (_) => CategoryTagProvider()),
         ChangeNotifierProvider(create: (_) => InventoryProvider()),
         ChangeNotifierProvider(create: (_) => ScanProvider()),
       ],
-      child: Builder(
-        builder: (context) {
-          final authProvider = context.watch<AuthProvider>();
-          final localeProvider = context.watch<LocaleProvider>();
-          final router = createRouter(authProvider);
-
+      child: Consumer<LocaleProvider>(
+        builder: (context, localeProvider, _) {
           return MaterialApp.router(
             title: 'Organizer',
             debugShowCheckedModeBanner: false,
@@ -65,61 +85,9 @@ class OrganizerApp extends StatelessWidget {
               Locale('en'),
               Locale('de'),
             ],
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF00897B),
-                brightness: Brightness.light,
-                primary: const Color(0xFF00897B),
-                secondary: const Color(0xFF5C6BC0),
-                tertiary: const Color(0xFFEF6C00),
-              ),
-              useMaterial3: true,
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-              ),
-              cardTheme: CardThemeData(
-                elevation: 1,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              floatingActionButtonTheme: FloatingActionButtonThemeData(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-            darkTheme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF00897B),
-                brightness: Brightness.dark,
-                primary: const Color(0xFF4DB6AC),
-                secondary: const Color(0xFF7986CB),
-                tertiary: const Color(0xFFFFa726),
-              ),
-              useMaterial3: true,
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-              ),
-              cardTheme: CardThemeData(
-                elevation: 1,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              floatingActionButtonTheme: FloatingActionButtonThemeData(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-            routerConfig: router,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            routerConfig: _router,
           );
         },
       ),

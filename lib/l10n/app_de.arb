@@ -140,7 +140,7 @@
   "householdSettingsTooltip": "Haushaltseinstellungen",
   "navOverview": "Übersicht",
   "navScan": "Scannen",
-  "navRemoved": "Entnommen",
+  "navRemoved": "Unterwegs",
   "searchBarHint": "Gegenstände, Kisten, Schränke suchen...",
   "summarySection": "Zusammenfassung",
   "recentItemsSection": "Zuletzt hinzugefügt",
@@ -502,6 +502,206 @@
   "@removalFromLocation": {
     "placeholders": {
       "location": { "type": "String" }
+    }
+  },
+  "brotherPrintLabel": "Etikett drucken",
+  "brotherPdf": "PDF",
+  "brotherSearching": "Suche Brother-Drucker …",
+  "brotherConnecting": "Verbinde mit {name} …",
+  "@brotherConnecting": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "brotherPrinting": "Drucke auf {mm}-mm-Band …",
+  "@brotherPrinting": {
+    "placeholders": {
+      "mm": { "type": "int" }
+    }
+  },
+  "brotherDone": "Etikett gedruckt",
+  "brotherPickPrinter": "Mehrere Drucker gefunden. Welcher soll drucken?",
+  "brotherNoPrinter": "Kein Brother-Drucker gefunden. Schalte den Drucker ein und kopple ihn per Bluetooth.",
+  "brotherPair": "Drucker koppeln",
+  "brotherSearchAgain": "Erneut suchen",
+  "brotherOtherPrinter": "Anderen Drucker suchen",
+  "brotherErrorConnect": "Keine Verbindung zu {name}. Ist der Drucker eingeschaltet und in der Nähe?",
+  "@brotherErrorConnect": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "brotherErrorNoTape": "Im Drucker ist kein Band eingelegt.",
+  "brotherErrorCoverOpen": "Die Abdeckung des Druckers ist offen.",
+  "brotherErrorBusy": "Der Drucker ist gerade beschäftigt.",
+  "brotherErrorJam": "Das Band klemmt oder lässt sich nicht einziehen.",
+  "brotherErrorBattery": "Der Akku des Druckers ist zu schwach.",
+  "brotherErrorUnknownTape": "Der Drucker meldet kein Band, das sich bedrucken lässt.",
+  "brotherErrorUnsupported": "Dieser Drucker wird nicht unterstützt. Es funktionieren Brother-P-touch-Drucker (PT-Serie).",
+  "brotherErrorCanceled": "Der Druck wurde abgebrochen.",
+  "brotherErrorGeneric": "Das Etikett konnte nicht gedruckt werden.",
+  "labelFormatFull": "Code + Text",
+  "labelFormatCode": "Nur Code",
+  "labelFormatMini": "Mini",
+  "actionTakeOut": "Entnehmen",
+  "actionPutBack": "Zurücklegen",
+  "moveSheetTitle": "{name} verschieben",
+  "@moveSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "moveQuantity": "Wie viele? ({max} verfügbar)",
+  "@moveQuantity": {
+    "placeholders": {
+      "max": { "type": "int" }
+    }
+  },
+  "moveScanTarget": "Ziel scannen",
+  "moveSearchHint": "Schrank oder Kiste suchen",
+  "moveCurrent": "Hier ist es gerade",
+  "moveScanNoTarget": "Der gescannte Code ist kein mögliches Ziel.",
+  "moveNoMatch": "Kein Schrank und keine Kiste passt zu „{query}“.",
+  "@moveNoMatch": {
+    "placeholders": {
+      "query": { "type": "String" }
+    }
+  },
+  "moveLoadFailed": "Die Ziele konnten nicht geladen werden.",
+  "movedTo": "{name} ist jetzt in {target}.",
+  "@movedTo": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "target": { "type": "String" }
+    }
+  },
+  "movedLoose": "{name} hat jetzt keinen festen Ort.",
+  "@movedLoose": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "moveFailed": "Verschieben hat nicht geklappt.",
+  "moveFailedGeneric": "Das hat nicht geklappt.",
+  "switchHousehold": "Haushalt wechseln",
+  "removalSheetTitle": "{name} entnehmen",
+  "@removalSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "removalAvailableAt": "{count, plural, =1{1 liegt in {place}.} other{{count} liegen in {place}.}}",
+  "@removalAvailableAt": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "place": { "type": "String" }
+    }
+  },
+  "removalOf": "von {count}",
+  "@removalOf": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalAll": "Alle {count}",
+  "@removalAll": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalComesBack": "Kommt zurück",
+  "removalIsGone": "Ist weg",
+  "removalWhatHappened": "Was ist damit passiert?",
+  "reasonConsumed": "Verbraucht",
+  "reasonGifted": "Verschenkt",
+  "reasonSold": "Verkauft",
+  "reasonDisposed": "Entsorgt",
+  "reasonLost": "Verloren",
+  "removalToWhom": "An wen? (optional)",
+  "removalNoteOptional": "Notiz (optional)",
+  "removalConsequenceBack": "Danach: {inPlace} am Platz, {out} unterwegs. Der Bestand bleibt bei {total}.",
+  "@removalConsequenceBack": {
+    "placeholders": {
+      "inPlace": { "type": "int" },
+      "out": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "removalConsequenceGone": "Der Bestand sinkt von {from} auf {to}. Das taucht nicht unter „Unterwegs“ auf.",
+  "@removalConsequenceGone": {
+    "placeholders": {
+      "from": { "type": "int" },
+      "to": { "type": "int" }
+    }
+  },
+  "removalConsequenceLast": "Das sind die letzten Stücke. Der Gegenstand wird danach gelöscht.",
+  "removalConfirmBack": "{count} entnehmen",
+  "@removalConfirmBack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "removalConfirmGone": "{count} als „{reason}“ verbuchen",
+  "@removalConfirmGone": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "reason": { "type": "String" }
+    }
+  },
+  "outSummary": "{count, plural, =1{1 Sache fehlt gerade an ihrem Platz.} other{{count} Dinge fehlen gerade an ihrem Platz.}}",
+  "@outSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outEmpty": "Alles ist an seinem Platz.",
+  "outGroupToday": "Heute",
+  "outGroupWeek": "Diese Woche",
+  "outGroupMonth": "Diesen Monat",
+  "outGroupOlder": "Länger als 30 Tage",
+  "outWholeBox": "ganze Kiste",
+  "outOfTotal": "{out} von {total} Stück",
+  "@outOfTotal": {
+    "placeholders": {
+      "out": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "outPieces": "{count} Stück",
+  "@outPieces": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outSinceToday": "seit heute",
+  "outSinceDays": "{days, plural, =1{seit gestern} other{seit {days} Tagen}}",
+  "@outSinceDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "outBelongsTo": "gehört in {place}",
+  "@outBelongsTo": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "outPutBack": "Zurück",
+  "homeSearch": "Suchen",
+  "homeLooseBoxes": "Kisten ohne festen Ort",
+  "homeLooseItems": "Gegenstände ohne festen Ort",
+  "homeLoadFailed": "Die Übersicht konnte nicht geladen werden.",
+  "homeOutCount": "{count, plural, =1{1 Sache unterwegs} other{{count} Dinge unterwegs}}",
+  "@homeOutCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeOutMore": "{names} und {count} weitere",
+  "@homeOutMore": {
+    "placeholders": {
+      "names": { "type": "String" },
+      "count": { "type": "int" }
     }
   }
 }

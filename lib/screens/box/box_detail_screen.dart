@@ -14,10 +14,15 @@ import '../../services/box_service.dart';
 import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
-import '../../widgets/expandable_fab.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
+import '../../widgets/entity_actions.dart';
+import '../../widgets/move_sheet.dart';
+import '../../services/cabinet_service.dart';
+import '../../widgets/brother_print_sheet.dart';
+import '../../services/brother_print_service.dart';
 import 'package:organizer/l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
 
 class BoxDetailScreen extends StatefulWidget {
   final String boxId;
@@ -38,6 +43,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
   List<ItemBox> _childBoxes = [];
   List<Item> _items = [];
   BoxRemoval? _activeRemoval;
+  ({String label, String route})? _place;
   bool _isLoading = true;
   String? _error;
 
@@ -67,6 +73,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
 
       final items = (results[2] as List<Item>)
         ..sort((a, b) => a.title.compareTo(b.title));
+      final place = await _loadPlace(results[0] as ItemBox);
 
       if (mounted) {
         setState(() {
@@ -74,6 +81,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
           _childBoxes = results[1] as List<ItemBox>;
           _items = items;
           _activeRemoval = results[3] as BoxRemoval?;
+          _place = place;
           _isLoading = false;
         });
       }
@@ -85,6 +93,29 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
         });
       }
     }
+  }
+
+  /// Where this box stands: its cabinet or the box it sits in.
+  Future<({String label, String route})?> _loadPlace(ItemBox box) async {
+    try {
+      if (box.cabinetId != null) {
+        final c = await CabinetService().getCabinet(box.cabinetId!);
+        return (
+          label: '${containerAlphaCode(c.containerNumber)} · ${c.title}',
+          route: '/cabinets/${c.id}',
+        );
+      }
+      if (box.parentBoxId != null) {
+        final b = await _boxService.getBox(box.parentBoxId!);
+        return (
+          label: '${containerAlphaCode(b.containerNumber)} · ${b.title}',
+          route: '/boxes/${b.id}',
+        );
+      }
+    } catch (_) {
+      // The place is extra information; the box itself still loads.
+    }
+    return null;
   }
 
   void _showBoxRemovalDialog() {
@@ -133,45 +164,56 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(AppLocalizations.of(context)!.close),
           ),
-          FilledButton.icon(
-            onPressed: () =>
-                QrPrintPage.printSingle(data: data, title: _box!.title),
-            icon: const Icon(Icons.print, size: 18),
-            label: Text(AppLocalizations.of(context)!.print),
-          ),
+          if (BrotherPrintService.isSupported) ...[
+            TextButton(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _box!.title),
+              child: Text(AppLocalizations.of(context)!.brotherPdf),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                BrotherPrintSheet.show(
+                  context,
+                  data: data,
+                  code: containerAlphaCode(_box!.containerNumber),
+                  title: _box!.title,
+                );
+              },
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.brotherPrintLabel),
+            ),
+          ] else
+            FilledButton.icon(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _box!.title),
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.print),
+            ),
         ],
       ),
     );
   }
 
-  void _showBoxCardMenu(ItemBox childBox) {
-    final l = AppLocalizations.of(context)!;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(l.edit),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await context.push('/boxes/${childBox.id}/edit');
-                _loadData();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteChildBox(childBox);
-              },
-            ),
-          ],
-        ),
-      ),
+  void _showBoxCardMenu(ItemBox childBox) => showBoxActions(
+        context,
+        childBox,
+        onChanged: _loadData,
+        onDelete: () => _deleteChildBox(childBox),
+      );
+
+  Future<void> _move() async {
+    if (_box == null) return;
+    if (await moveBoxWithSheet(context, _box!) && mounted) _loadData();
+  }
+
+  void _printLabel() {
+    if (_box == null) return;
+    printEntityLabel(
+      context,
+      data: 'ORG:B:${_box!.containerNumber}',
+      code: containerAlphaCode(_box!.containerNumber),
+      title: _box!.title,
     );
   }
 
@@ -201,13 +243,19 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.deleteAlsoContents),
             ),
           ] else
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.delete),
             ),
         ],
@@ -263,13 +311,19 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.deleteAlsoContents),
             ),
           ] else
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.delete),
             ),
         ],
@@ -325,6 +379,12 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
         title: Text(_box?.title ?? l.boxFallbackTitle),
         actions: [
           if (_box != null)
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: l.brotherPrintLabel,
+              onPressed: _printLabel,
+            ),
+          if (_box != null)
             PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'edit') {
@@ -333,8 +393,6 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                       .then((_) => _loadData());
                 }
                 if (value == 'code') _showCodeDialog();
-                if (value == 'remove') _showBoxRemovalDialog();
-                if (value == 'return') _showBoxReturnDialog();
                 if (value == 'delete') _deleteBox();
               },
               itemBuilder: (ctx) => [
@@ -354,29 +412,11 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                if (_activeRemoval == null)
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: ListTile(
-                      leading: const Icon(Icons.output),
-                      title: Text(l.removeBoxTitle),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  )
-                else
-                  PopupMenuItem(
-                    value: 'return',
-                    child: ListTile(
-                      leading: const Icon(Icons.input),
-                      title: Text(l.returnBoxTitle),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
                 PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading: const Icon(Icons.delete_outline, color: Colors.red),
-                    title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+                    leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                    title: Text(l.delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -385,25 +425,26 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
         ],
       ),
       body: _buildBody(),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _box != null
-          ? ExpandableFab(
-              actions: [
-                ExpandableFabAction(
-                  icon: Icons.inventory_2,
-                  label: l.addSubBox,
-                  color: const Color(0xFF5C6BC0),
-                  onPressed: () => context.push('/boxes/create?parentBoxId=${widget.boxId}').then((_) => _loadData()),
-                ),
-                ExpandableFabAction(
-                  icon: Icons.label_outline,
-                  label: l.addItem,
-                  color: const Color(0xFFEF6C00),
-                  onPressed: () => context.push('/items/create?boxId=${widget.boxId}').then((_) => _loadData()),
-                ),
-              ],
-            )
-          : null,
+      bottomNavigationBar: _box == null
+          ? null
+          : DetailActionBar(
+              secondary: FilledButton.tonalIcon(
+                onPressed: _move,
+                icon: const Icon(Icons.drive_file_move_outline),
+                label: Text(l.moveItem, maxLines: 1, softWrap: false),
+              ),
+              primary: _activeRemoval == null
+                  ? FilledButton.icon(
+                      onPressed: _showBoxRemovalDialog,
+                      icon: const Icon(Icons.output),
+                      label: Text(l.actionTakeOut),
+                    )
+                  : FilledButton.icon(
+                      onPressed: _showBoxReturnDialog,
+                      icon: const Icon(Icons.input),
+                      label: Text(l.actionPutBack),
+                    ),
+            ),
     );
   }
 
@@ -429,7 +470,7 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
 
     final box = _box!;
     final theme = Theme.of(context);
-    final accentColor = _parseColor(box.color) ?? theme.colorScheme.secondary;
+    final accentColor = _parseColor(box.color) ?? OrganizerColors.of(context).box;
 
     return RefreshIndicator(
       onRefresh: _loadData,
@@ -446,15 +487,15 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                   Row(
                     children: [
                       Container(
-                        width: 8,
-                        height: 40,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: accentColor,
-                          borderRadius: BorderRadius.circular(4),
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
+                        child: Icon(Icons.inventory_2_outlined,
+                            color: accentColor, size: 28),
                       ),
-                      const SizedBox(width: 12),
-                      Icon(Icons.inventory_2, color: accentColor, size: 32),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -477,13 +518,24 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _PlaceRow(
+                    label: _place?.label ?? l.locationLoose,
+                    onOpen: _place == null
+                        ? null
+                        : () async {
+                            await context.push(_place!.route);
+                            _loadData();
+                          },
+                    onMove: _move,
+                  ),
                   if (_activeRemoval != null) ...[
                     const SizedBox(height: 12),
                     Chip(
                       avatar: const Icon(Icons.output, size: 16),
                       label: Text(l.boxIsOut),
-                      backgroundColor: Colors.red.shade100,
-                      side: BorderSide(color: Colors.red.shade300),
+                      backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                      side: BorderSide(color: Theme.of(context).colorScheme.error),
                     ),
                   ],
                   if (box.categories.isNotEmpty) ...[
@@ -585,11 +637,54 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
                     await context.push('/items/${item.id}');
                     _loadData();
                   },
+                  onLongPress: () =>
+                      showItemActions(context, item, onChanged: _loadData),
                   onRemoved: _loadData,
                 ),
               );
             }),
         ],
+      ),
+    );
+  }
+}
+
+/// Shows where a box stands; tap to go there, or move it somewhere else.
+class _PlaceRow extends StatelessWidget {
+  final String label;
+  final VoidCallback? onOpen;
+  final VoidCallback onMove;
+
+  const _PlaceRow({required this.label, this.onOpen, required this.onMove});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen ?? onMove,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(Icons.place_outlined,
+                  size: 20, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium),
+              ),
+              if (onOpen != null)
+                Icon(Icons.chevron_right,
+                    size: 20, color: theme.colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
     );
   }

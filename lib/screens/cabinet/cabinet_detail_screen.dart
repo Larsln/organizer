@@ -15,7 +15,11 @@ import '../../widgets/entity_card.dart';
 import '../../widgets/expandable_fab.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
+import '../../widgets/entity_actions.dart';
+import '../../widgets/brother_print_sheet.dart';
+import '../../services/brother_print_service.dart';
 import 'package:organizer/l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
 
 class CabinetDetailScreen extends StatefulWidget {
   final String cabinetId;
@@ -106,45 +110,51 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(AppLocalizations.of(context)!.close),
           ),
-          FilledButton.icon(
-            onPressed: () =>
-                QrPrintPage.printSingle(data: data, title: _cabinet!.title),
-            icon: const Icon(Icons.print, size: 18),
-            label: Text(AppLocalizations.of(context)!.print),
-          ),
+          if (BrotherPrintService.isSupported) ...[
+            TextButton(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _cabinet!.title),
+              child: Text(AppLocalizations.of(context)!.brotherPdf),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                BrotherPrintSheet.show(
+                  context,
+                  data: data,
+                  code: containerAlphaCode(_cabinet!.containerNumber),
+                  title: _cabinet!.title,
+                );
+              },
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.brotherPrintLabel),
+            ),
+          ] else
+            FilledButton.icon(
+              onPressed: () =>
+                  QrPrintPage.printSingle(data: data, title: _cabinet!.title),
+              icon: const Icon(Icons.print, size: 18),
+              label: Text(AppLocalizations.of(context)!.print),
+            ),
         ],
       ),
     );
   }
 
-  void _showBoxCardMenu(ItemBox box) {
-    final l = AppLocalizations.of(context)!;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(l.edit),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await context.push('/boxes/${box.id}/edit');
-                _loadData();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(l.delete, style: const TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _deleteBox(box);
-              },
-            ),
-          ],
-        ),
-      ),
+  void _showBoxCardMenu(ItemBox box) => showBoxActions(
+        context,
+        box,
+        onChanged: _loadData,
+        onDelete: () => _deleteBox(box),
+      );
+
+  void _printLabel() {
+    if (_cabinet == null) return;
+    printEntityLabel(
+      context,
+      data: 'ORG:C:${_cabinet!.containerNumber}',
+      code: containerAlphaCode(_cabinet!.containerNumber),
+      title: _cabinet!.title,
     );
   }
 
@@ -174,13 +184,19 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.deleteAlsoContents),
             ),
           ] else
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.delete),
             ),
         ],
@@ -242,13 +258,19 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.deleteAlsoContents),
             ),
           ] else
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
               child: Text(l.delete),
             ),
         ],
@@ -294,6 +316,12 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
         title: Text(_cabinet?.title ?? l.cabinetFallbackTitle),
         actions: [
           if (_cabinet != null)
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: l.brotherPrintLabel,
+              onPressed: _printLabel,
+            ),
+          if (_cabinet != null)
             PopupMenuButton<String>(
               onSelected: (value) {
                 if (value == 'edit') {
@@ -324,8 +352,8 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                 PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading: const Icon(Icons.delete_outline, color: Colors.red),
-                    title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+                    leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                    title: Text(l.delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -341,13 +369,13 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                 ExpandableFabAction(
                   icon: Icons.inventory_2,
                   label: l.addBox,
-                  color: const Color(0xFF5C6BC0),
+                  color: OrganizerColors.of(context).box,
                   onPressed: () => context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
                 ),
                 ExpandableFabAction(
                   icon: Icons.label_outline,
                   label: l.addItem,
-                  color: const Color(0xFFEF6C00),
+                  color: OrganizerColors.of(context).item,
                   onPressed: () => context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
                 ),
               ],
@@ -393,7 +421,19 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.kitchen, color: theme.colorScheme.tertiary, size: 32),
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: OrganizerColors.of(context)
+                              .cabinet
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.kitchen_outlined,
+                            color: OrganizerColors.of(context).cabinet,
+                            size: 28),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -523,6 +563,8 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
                     await context.push('/items/${item.id}');
                     _loadData();
                   },
+                  onLongPress: () =>
+                      showItemActions(context, item, onChanged: _loadData),
                   onRemoved: _loadData,
                 ),
               );

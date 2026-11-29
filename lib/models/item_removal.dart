@@ -147,3 +147,39 @@ class ItemRemoval {
   String toString() =>
       'ItemRemoval(id: $id, itemId: $itemId, type: ${removalType.name}, qty: $quantityRemoved)';
 }
+
+/// Why something left the inventory for good.
+///
+/// Stored inside the removal's free-text `reason` as `key:note`, so new
+/// reasons can be added without a schema change and older free-text reasons
+/// stay readable.
+enum RemovalReason {
+  consumed,
+  gifted,
+  sold,
+  disposed,
+  lost;
+
+  /// The text stored for this reason with an optional [note]
+  /// (who got it, where it went).
+  String encode([String note = '']) {
+    final trimmed = note.trim();
+    return trimmed.isEmpty ? name : '$name:$trimmed';
+  }
+
+  /// Reads a stored reason. Text that does not start with a known key is
+  /// returned as a plain note without a reason.
+  static ({RemovalReason? reason, String note}) parse(String stored) {
+    final separator = stored.indexOf(':');
+    final key = separator < 0 ? stored : stored.substring(0, separator);
+    for (final reason in values) {
+      if (reason.name == key) {
+        return (
+          reason: reason,
+          note: separator < 0 ? '' : stored.substring(separator + 1).trim(),
+        );
+      }
+    }
+    return (reason: null, note: stored.trim());
+  }
+}

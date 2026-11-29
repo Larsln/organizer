@@ -6,529 +6,408 @@ import '../../l10n/app_localizations.dart';
 import '../../models/item.dart';
 import '../../models/item_location.dart';
 import '../../models/item_removal.dart';
-import '../../utils/id_format.dart';
+import '../../providers/household_provider.dart';
 import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
-import '../../providers/household_provider.dart';
 
-/// Result returned when the user chooses "Verschieben" in the RemovalDialog.
-class MoveRequest {
-  final int quantity;
-  const MoveRequest(this.quantity);
-}
-
-/// A dialog for removing an item (temporarily or permanently).
-class RemovalDialog extends StatefulWidget {
+/// Takes pieces of an item out of their place.
+///
+/// One sheet covers both meanings of "taking something out": it comes back
+/// (the pieces are out for a while, the stock stays) or it is gone
+/// (consumed, given away, ... the stock goes down). Before confirming, the
+/// sheet says in one sentence what will be true afterwards.
+class RemovalSheet extends StatefulWidget {
   final Item item;
-  final VoidCallback? onCompleted;
-  /// The cabinet/box context this dialog was opened from (for pre-selection).
+
+  /// The cabinet/box this was opened from, to pre-select the source.
   final String? sourceCabinetId;
   final String? sourceBoxId;
 
-  const RemovalDialog({
+  const RemovalSheet({
     super.key,
     required this.item,
-    this.onCompleted,
     this.sourceCabinetId,
     this.sourceBoxId,
   });
 
+  /// Returns true if something was taken out.
+  static Future<bool> show(
+    BuildContext context, {
+    required Item item,
+    String? sourceCabinetId,
+    String? sourceBoxId,
+  }) async {
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => RemovalSheet(
+        item: item,
+        sourceCabinetId: sourceCabinetId,
+        sourceBoxId: sourceBoxId,
+      ),
+    );
+    return done ?? false;
+  }
+
   @override
-  State<RemovalDialog> createState() => _RemovalDialogState();
+  State<RemovalSheet> createState() => _RemovalSheetState();
 }
 
-class _RemovalDialogState extends State<RemovalDialog> {
+class _RemovalSheetState extends State<RemovalSheet> {
   final _removalService = RemovalService();
   final _itemService = ItemService();
   final _locationService = ItemLocationService();
-  final _quantityController = TextEditingController(text: '1');
-
-  late int _quantity;
-  int _availableQuantity = 1;
-  bool _isSubmitting = false;
-  bool _loadingAvailable = true;
+  final _noteController = TextEditingController();
 
   List<ItemLocation> _locations = [];
-  ItemLocation? _selectedLocation;
+  ItemLocation? _source;
+  int _available = 0;
+  int _outElsewhere = 0;
+  int _quantity = 1;
+  bool _loading = true;
+  bool _submitting = false;
+
+  bool _comesBack = true;
+  RemovalReason _reason = RemovalReason.consumed;
 
   @override
   void initState() {
     super.initState();
-    _availableQuantity = widget.item.quantity;
-    _quantity = 1;
-    _loadAvailable();
-  }
-
-  Future<void> _loadAvailable() async {
-    try {
-      final locations = await _locationService.getLocations(widget.item.id);
-      if (!mounted) return;
-
-      // Pre-select the location matching the source context
-      ItemLocation? selected;
-      if (locations.isNotEmpty) {
-        final hasSource =
-            widget.sourceCabinetId != null || widget.sourceBoxId != null;
-        final srcCabinet =
-            hasSource ? widget.sourceCabinetId : widget.item.cabinetId;
-        final srcBox = hasSource ? widget.sourceBoxId : widget.item.boxId;
-        selected = locations
-                .where((l) => l.matchesLocation(
-                      cabinetId: srcCabinet,
-                      boxId: srcBox,
-                    ))
-                .firstOrNull ??
-            locations.first;
-      }
-
-      setState(() {
-        _locations = locations;
-        _selectedLocation = selected;
-      });
-      await _updateAvailableForLocation();
-    } catch (_) {
-      if (mounted) setState(() => _loadingAvailable = false);
-    }
-  }
-
-  Future<void> _updateAvailableForLocation() async {
-    if (_selectedLocation == null) {
-      if (mounted) setState(() => _loadingAvailable = false);
-      return;
-    }
-    try {
-      final out = await _removalService.getQuantityOutAtLocation(
-        widget.item.id,
-        cabinetId: _selectedLocation!.cabinetId,
-        boxId: _selectedLocation!.boxId,
-      );
-      final locQty = _selectedLocation!.quantity;
-      if (mounted) {
-        setState(() {
-          _availableQuantity = (locQty - out).clamp(0, locQty);
-          _quantity = _availableQuantity.clamp(1, _availableQuantity);
-          _quantityController.text = _quantity.toString();
-          _loadingAvailable = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingAvailable = false);
-    }
+    _load();
   }
 
   @override
   void dispose() {
-    _quantityController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
-  void _adjustQuantity(int delta) {
-    final newVal = (_quantity + delta).clamp(1, _availableQuantity);
+  Future<void> _load() async {
+    try {
+      final locations = await _locationService.getLocations(widget.item.id);
+      if (!mounted) return;
+
+      ItemLocation? source;
+      if (locations.isNotEmpty) {
+        final hasContext =
+            widget.sourceCabinetId != null || widget.sourceBoxId != null;
+        source = locations
+                .where((l) => l.matchesLocation(
+                      cabinetId: hasContext
+                          ? widget.sourceCabinetId
+                          : widget.item.cabinetId,
+                      boxId:
+                          hasContext ? widget.sourceBoxId : widget.item.boxId,
+                    ))
+                .firstOrNull ??
+            locations.first;
+      }
+      _locations = locations;
+      await _selectSource(source);
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _selectSource(ItemLocation? source) async {
     setState(() {
-      _quantity = newVal;
-      _quantityController.text = newVal.toString();
+      _source = source;
+      _loading = true;
+    });
+    var available = widget.item.quantity;
+    var totalOut = 0;
+    try {
+      totalOut = await _removalService.getQuantityOut(widget.item.id);
+      if (source != null) {
+        final outHere = await _removalService.getQuantityOutAtLocation(
+          widget.item.id,
+          cabinetId: source.cabinetId,
+          boxId: source.boxId,
+        );
+        available = (source.quantity - outHere).clamp(0, source.quantity);
+      } else {
+        available = (widget.item.quantity - totalOut)
+            .clamp(0, widget.item.quantity);
+      }
+    } catch (_) {
+      // Fall back to the stored quantity; the server rejects impossible moves.
+    }
+    if (!mounted) return;
+    setState(() {
+      _available = available;
+      _outElsewhere = totalOut;
+      _quantity = available < 1 ? 0 : _quantity.clamp(1, available);
+      _loading = false;
     });
   }
 
-  void _onQuantityChanged(String value) {
-    final parsed = int.tryParse(value);
-    if (parsed != null) {
-      setState(() {
-        _quantity = parsed.clamp(1, _availableQuantity);
-      });
-    }
+  void _setQuantity(int value) {
+    if (_available < 1) return;
+    HapticFeedback.selectionClick();
+    setState(() => _quantity = value.clamp(1, _available));
   }
 
-  String _locationLabel(ItemLocation loc) {
-    if (loc.cabinetId != null && loc.cabinetTitle != null) {
-      final code = loc.cabinetContainerNumber != null
-          ? containerAlphaCode(loc.cabinetContainerNumber!)
-          : '';
-      return '$code ${loc.cabinetTitle}';
-    }
-    if (loc.boxId != null && loc.boxTitle != null) {
-      final code = loc.boxContainerNumber != null
-          ? containerAlphaCode(loc.boxContainerNumber!)
-          : '';
-      return '$code ${loc.boxTitle}';
-    }
-    return AppLocalizations.of(context)!.locationLoose;
-  }
+  String _placeName(AppLocalizations l, ItemLocation? loc) =>
+      loc?.boxTitle ?? loc?.cabinetTitle ?? l.locationLoose;
 
-  Future<void> _submit(RemovalType type) async {
+  Future<void> _submit() async {
     final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
     final household =
         Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
-    if (household == null) return;
+    if (household == null || _quantity < 1) return;
 
-    setState(() => _isSubmitting = true);
+    setState(() => _submitting = true);
 
-    // Use selected location exactly (null boxId means cabinet-only, don't fall back)
-    final fromCabinetId = _selectedLocation != null
-        ? _selectedLocation!.cabinetId
-        : widget.item.cabinetId;
-    final fromBoxId = _selectedLocation != null
-        ? _selectedLocation!.boxId
-        : widget.item.boxId;
+    final fromCabinetId =
+        _source != null ? _source!.cabinetId : widget.item.cabinetId;
+    final fromBoxId = _source != null ? _source!.boxId : widget.item.boxId;
+    final note = _noteController.text;
 
     try {
-      if (type == RemovalType.temporary) {
+      if (_comesBack) {
         await _removalService.temporaryRemove(
           widget.item.id,
           household.id,
           _quantity,
           fromBoxId: fromBoxId,
           fromCabinetId: fromCabinetId,
+          reason: note.trim(),
         );
       } else {
-        if (_selectedLocation != null) {
-          final hasRemaining = await _locationService.reduceAtLocation(
-            _selectedLocation!.id,
-            _quantity,
-          );
-          if (!hasRemaining) {
-            await _itemService.deleteItem(widget.item.id);
-          }
+        // Keep a record of what left and why, then lower the stock.
+        await _removalService.permanentRemove(
+          widget.item.id,
+          household.id,
+          _quantity,
+          fromBoxId: fromBoxId,
+          fromCabinetId: fromCabinetId,
+          reason: _reason.encode(note),
+        );
+        if (_source != null) {
+          final remaining = await _locationService.reduceAtLocation(
+              _source!.id, _quantity);
+          if (!remaining) await _itemService.deleteItem(widget.item.id);
+        } else if (widget.item.quantity - _quantity <= 0) {
+          await _itemService.deleteItem(widget.item.id);
         } else {
-          // Fallback for items without item_locations
-          final newQuantity = widget.item.quantity - _quantity;
-          if (newQuantity <= 0) {
-            await _itemService.deleteItem(widget.item.id);
-          } else {
-            await _locationService.adjustPrimaryQuantity(widget.item.id, -_quantity);
-          }
+          await _locationService.adjustPrimaryQuantity(
+              widget.item.id, -_quantity);
         }
       }
-
-      if (mounted) {
-        Navigator.of(context).pop();
-        widget.onCompleted?.call();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.errorRemoving)),
-        );
-        setState(() => _isSubmitting = false);
-      }
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.errorRemoving)));
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
-  void _requestMove() {
-    Navigator.of(context).pop(MoveRequest(_quantity));
+  String _reasonLabel(AppLocalizations l, RemovalReason reason) =>
+      switch (reason) {
+        RemovalReason.consumed => l.reasonConsumed,
+        RemovalReason.gifted => l.reasonGifted,
+        RemovalReason.sold => l.reasonSold,
+        RemovalReason.disposed => l.reasonDisposed,
+        RemovalReason.lost => l.reasonLost,
+      };
+
+  String _consequence(AppLocalizations l) {
+    final total = widget.item.quantity;
+    if (_comesBack) {
+      final outAfter = _outElsewhere + _quantity;
+      return l.removalConsequenceBack(total - outAfter, outAfter, total);
+    }
+    final left = total - _quantity;
+    if (left <= 0) return l.removalConsequenceLast;
+    return l.removalConsequenceGone(total, left);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final canSubmit = !_isSubmitting && !_loadingAvailable && _availableQuantity > 0;
+    final scheme = theme.colorScheme;
+    final canSubmit = !_loading && !_submitting && _quantity >= 1;
+    final wantsPerson = !_comesBack &&
+        (_reason == RemovalReason.gifted || _reason == RemovalReason.sold);
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Expanded(child: Text(l.removeItemTitle)),
-          IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Prominent item name
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                widget.item.title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
+            Text(
+              l.removalSheetTitle(widget.item.title),
+              style: theme.textTheme.titleLarge,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 4),
+            Text(
+              _loading
+                  ? ' '
+                  : _available < 1
+                      ? l.noneAvailableAlreadyRemoved
+                      : l.removalAvailableAt(
+                          _available, _placeName(l, _source)),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
 
-            // Quantity stepper
-            if (_loadingAvailable)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(),
-              )
-            else if (_availableQuantity <= 0)
-              Text(
-                l.noneAvailableAlreadyRemoved,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.error,
-                ),
-              )
-            else ...[
-              Text(
-                l.quantityAvailable(_availableQuantity),
-                style: theme.textTheme.labelLarge,
-              ),
-              const SizedBox(height: 8),
-              Row(
+            // Where from, when the item lies in several places.
+            if (_locations.length > 1) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  IconButton.outlined(
-                    onPressed: _quantity > 1 ? () => _adjustQuantity(-1) : null,
-                    icon: const Icon(Icons.remove),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _quantityController,
-                      textAlign: TextAlign.center,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: _onQuantityChanged,
-                      decoration: const InputDecoration(
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                      ),
+                  for (final loc in _locations)
+                    ChoiceChip(
+                      label: Text('${_placeName(l, loc)} · ${loc.quantity}'),
+                      selected: loc.id == _source?.id,
+                      onSelected:
+                          _submitting ? null : (_) => _selectSource(loc),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.outlined(
-                    onPressed: _quantity < _availableQuantity
-                        ? () => _adjustQuantity(1)
-                        : null,
-                    icon: const Icon(Icons.add),
-                  ),
                 ],
               ),
             ],
 
-            // Source location picker (only if multiple locations)
-            if (_locations.length > 1) ...[
-              const SizedBox(height: 16),
-              Text(
-                l.selectSourceLocation,
-                style: theme.textTheme.labelLarge,
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedLocation?.id,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                items: _locations.map((loc) {
-                  return DropdownMenuItem(
-                    value: loc.id,
-                    child: Text(
-                      '${_locationLabel(loc)} (${loc.quantity}×)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                }).toList(),
-                onChanged: _isSubmitting
-                    ? null
-                    : (id) {
-                        setState(() {
-                          _selectedLocation =
-                              _locations.where((l) => l.id == id).first;
-                          _loadingAvailable = true;
-                        });
-                        _updateAvailableForLocation();
-                      },
-              ),
-            ],
-
             const SizedBox(height: 20),
-
-            // Row: Dauerhaft (left) | Verschieben (right)
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Permanent: slide to confirm (left)
-                Expanded(
-                  child: _SlideToConfirm(
-                    enabled: canSubmit,
-                    label: l.removePermanent,
-                    onConfirmed: () => _submit(RemovalType.permanent),
+                IconButton.outlined(
+                  onPressed: _quantity > 1
+                      ? () => _setQuantity(_quantity - 1)
+                      : null,
+                  iconSize: 28,
+                  padding: const EdgeInsets.all(14),
+                  icon: const Icon(Icons.remove),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: Column(
+                    children: [
+                      Text(
+                        '$_quantity',
+                        style: theme.textTheme.displayMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        l.removalOf(_available),
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                // Verschieben button (right)
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: canSubmit ? _requestMove : null,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: colorScheme.tertiary,
-                      foregroundColor: colorScheme.onTertiary,
-                    ),
-                    icon: const Icon(Icons.drive_file_move_outline, size: 18),
-                    label: Text(l.moveItem),
-                  ),
+                IconButton.outlined(
+                  onPressed: _quantity < _available
+                      ? () => _setQuantity(_quantity + 1)
+                      : null,
+                  iconSize: 28,
+                  padding: const EdgeInsets.all(14),
+                  icon: const Icon(Icons.add),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
-            // Temporär button (full width below)
-            FilledButton(
-              onPressed: canSubmit ? () => _submit(RemovalType.temporary) : null,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                backgroundColor: Colors.amber.shade700,
-                foregroundColor: Colors.white,
+            if (_available > 2) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: _quantity == _available
+                      ? null
+                      : () => _setQuantity(_available),
+                  child: Text(l.removalAll(_available)),
+                ),
               ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+            ],
+
+            const SizedBox(height: 16),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: true, label: Text(l.removalComesBack)),
+                ButtonSegment(value: false, label: Text(l.removalIsGone)),
+              ],
+              selected: {_comesBack},
+              onSelectionChanged: _submitting
+                  ? null
+                  : (s) => setState(() => _comesBack = s.first),
+            ),
+
+            if (!_comesBack) ...[
+              const SizedBox(height: 16),
+              Text(l.removalWhatHappened, style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final reason in RemovalReason.values)
+                    ChoiceChip(
+                      label: Text(_reasonLabel(l, reason)),
+                      selected: reason == _reason,
+                      onSelected: _submitting
+                          ? null
+                          : (_) => setState(() => _reason = reason),
+                    ),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: 16),
+            TextField(
+              controller: _noteController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText:
+                    wantsPerson ? l.removalToWhom : l.removalNoteOptional,
+              ),
+            ),
+
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _comesBack
+                    ? scheme.tertiaryContainer
+                    : scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _quantity < 1 ? l.noneAvailableAlreadyRemoved : _consequence(l),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: _comesBack
+                      ? scheme.onTertiaryContainer
+                      : scheme.onSurface,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: canSubmit ? _submit : null,
+              child: _submitting
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: scheme.onPrimary),
                     )
-                  : Text(l.removeTemporary),
+                  : Text(_comesBack
+                      ? l.removalConfirmBack(_quantity)
+                      : l.removalConfirmGone(
+                          _quantity, _reasonLabel(l, _reason))),
             ),
           ],
         ),
-      ),
-      actions: const [],
-    );
-  }
-}
-
-/// A slide-to-confirm widget (like iOS "slide to power off" / accept call).
-class _SlideToConfirm extends StatefulWidget {
-  final bool enabled;
-  final String label;
-  final VoidCallback onConfirmed;
-
-  const _SlideToConfirm({
-    required this.enabled,
-    required this.label,
-    required this.onConfirmed,
-  });
-
-  @override
-  State<_SlideToConfirm> createState() => _SlideToConfirmState();
-}
-
-class _SlideToConfirmState extends State<_SlideToConfirm> {
-  double _dragExtent = 0;
-  bool _confirmed = false;
-  final _trackKey = GlobalKey();
-  double? _trackWidth;
-
-  static const double _thumbSize = 40;
-  static const double _trackHeight = 48;
-
-  double get _maxDrag =>
-      (_trackWidth ?? 200) - _thumbSize - 8;
-
-  double get _progress =>
-      _maxDrag > 0 ? (_dragExtent / _maxDrag).clamp(0.0, 1.0) : 0.0;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  void _measure() {
-    final box = _trackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box != null && box.hasSize) {
-      final w = box.size.width;
-      if (w != _trackWidth) {
-        setState(() => _trackWidth = w);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final enabled = widget.enabled && !_confirmed;
-    final progress = _progress;
-
-    return Container(
-      key: _trackKey,
-      height: _trackHeight,
-      decoration: BoxDecoration(
-        color: enabled
-            ? Color.lerp(
-                colorScheme.errorContainer.withValues(alpha: 0.4),
-                colorScheme.error,
-                progress,
-              )
-            : colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(_trackHeight / 2),
-      ),
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          // Label (fades out as thumb slides)
-          Center(
-            child: Opacity(
-              opacity: enabled ? (1.0 - progress * 1.5).clamp(0.0, 1.0) : 0.4,
-              child: Padding(
-                padding: const EdgeInsets.only(left: _thumbSize),
-                child: Text(
-                  widget.label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: enabled
-                        ? colorScheme.onErrorContainer
-                        : colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Draggable thumb
-          Positioned(
-            left: 4 + _dragExtent,
-            child: GestureDetector(
-              onHorizontalDragUpdate: enabled
-                  ? (details) {
-                      _measure();
-                      setState(() {
-                        _dragExtent = (_dragExtent + details.delta.dx)
-                            .clamp(0.0, _maxDrag);
-                      });
-                    }
-                  : null,
-              onHorizontalDragEnd: enabled
-                  ? (details) {
-                      if (_dragExtent >= _maxDrag * 0.85) {
-                        setState(() => _confirmed = true);
-                        widget.onConfirmed();
-                      } else {
-                        setState(() => _dragExtent = 0);
-                      }
-                    }
-                  : null,
-              child: Container(
-                width: _thumbSize,
-                height: _thumbSize - 6,
-                decoration: BoxDecoration(
-                  color: enabled ? colorScheme.error : colorScheme.outline,
-                  borderRadius:
-                      BorderRadius.circular((_thumbSize - 6) / 2),
-                ),
-                child: Icon(
-                  _confirmed ? Icons.check : Icons.chevron_right,
-                  color: colorScheme.onError,
-                  size: 24,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

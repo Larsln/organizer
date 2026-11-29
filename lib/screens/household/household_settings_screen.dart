@@ -298,7 +298,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
-                                border: OutlineInputBorder(), isDense: true),
+                                 isDense: true),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -410,7 +410,6 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
                             decoration: InputDecoration(
                               labelText: l.emailAddressLabel,
                               prefixIcon: const Icon(Icons.email_outlined),
-                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),

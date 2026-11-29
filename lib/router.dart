@@ -21,7 +21,6 @@ import 'screens/item/item_detail_screen.dart';
 import 'screens/item/item_form_screen.dart';
 import 'screens/scan/scan_screen.dart';
 import 'screens/search/search_screen.dart';
-import 'screens/removal/removal_list_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -39,7 +38,9 @@ GoRouter createRouter(AuthProvider authProvider) {
         return '/login';
       }
       if (isAuthenticated && isAuthRoute) {
-        return '/households';
+        // Home opens the household used last; it sends the person on to the
+        // household list only if there is nothing to open.
+        return '/home';
       }
       return null;
     },
@@ -148,7 +149,7 @@ GoRouter createRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/removals',
-        builder: (context, state) => const RemovalListScreen(),
+        builder: (context, state) => const OutScreen(),
       ),
       GoRoute(
         path: '/settings',

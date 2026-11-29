@@ -427,7 +427,6 @@ class _ReturnDialogState extends State<ReturnDialog> {
                         focusNode: focusNode,
                         decoration: InputDecoration(
                           labelText: l.cabinetOptionalLabel,
-                          border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.kitchen),
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -477,7 +476,6 @@ class _ReturnDialogState extends State<ReturnDialog> {
                         focusNode: focusNode,
                         decoration: InputDecoration(
                           labelText: l.boxOptionalLabel,
-                          border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.inventory_2),
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,

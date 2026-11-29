@@ -295,7 +295,11 @@ class ItemService {
   }
 
   Future<List<Item>> searchItems(String householdId, String query) async {
-    final pattern = '%$query%';
+    // The value is double-quoted so that commas, dots or parentheses typed by
+    // the user stay part of the search text instead of being read as filter
+    // syntax by PostgREST.
+    final escaped = query.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+    final pattern = '"%$escaped%"';
     final data = await _client
         .from('items')
         .select(_richSelect)
@@ -349,5 +353,21 @@ class ItemService {
 
   String getPhotoUrl(String storagePath) {
     return _client.storage.from('item-photos').getPublicUrl(storagePath);
+  }
+
+  /// The total stock of each of [itemIds], in one request.
+  Future<Map<String, int>> getQuantities(List<String> itemIds) async {
+    if (itemIds.isEmpty) return const {};
+    // An item's stock is the sum of what lies at each of its places.
+    final data = await _client
+        .from('item_locations')
+        .select('item_id, quantity')
+        .inFilter('item_id', itemIds);
+    final totals = <String, int>{};
+    for (final row in data as List) {
+      final id = row['item_id'] as String;
+      totals[id] = (totals[id] ?? 0) + (row['quantity'] as num).toInt();
+    }
+    return totals;
   }
 }

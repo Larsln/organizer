@@ -63,9 +63,14 @@ class _ScanScreenState extends State<ScanScreen> {
       body: Stack(
         children: [
           // Camera preview
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
+          // Camera preview. Only codes inside the frame count; the frame is
+          // the same rectangle the overlay cuts out.
+          LayoutBuilder(
+            builder: (context, constraints) => MobileScanner(
+              controller: _controller,
+              onDetect: _onDetect,
+              scanWindow: scanFrame(constraints.biggest, scanAreaSize),
+            ),
           ),
 
           // Dark overlay with scan area cutout
@@ -301,7 +306,7 @@ class _ScanScreenState extends State<ScanScreen> {
               .from('items')
               .select()
               .eq('household_id', household.id)
-              .eq('id', parsed.number)
+              .eq('item_number', parsed.number)
               .limit(1);
           if ((rows as List).isNotEmpty) {
             final item = Item.fromJson(rows.first);
@@ -331,6 +336,13 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 }
 
+/// The square in which codes are read, within a camera view of [size].
+Rect scanFrame(Size size, double scanAreaSize) => Rect.fromCenter(
+      center: Offset(size.width / 2, size.height / 2 - 40),
+      width: scanAreaSize,
+      height: scanAreaSize,
+    );
+
 /// Overlay that darkens the screen outside the scan area.
 class _ScanOverlay extends StatelessWidget {
   final double scanAreaSize;
@@ -353,11 +365,7 @@ class _ScanOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height / 2 - 40),
-      width: scanAreaSize,
-      height: scanAreaSize,
-    );
+    final rect = scanFrame(size, scanAreaSize);
 
     // Dark overlay
     canvas.drawPath(

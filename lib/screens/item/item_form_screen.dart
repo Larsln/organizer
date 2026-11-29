@@ -439,7 +439,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.titleLabel,
                         hintText: l.itemTitleHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.label_outline),
                       ),
                       textCapitalization: TextCapitalization.words,
@@ -468,7 +467,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                       decoration: InputDecoration(
                         labelText: l.descriptionLabel,
                         hintText: l.notesHint,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.description_outlined),
                       ),
                       maxLines: 3,
@@ -481,7 +479,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                       controller: _quantityController,
                       decoration: InputDecoration(
                         labelText: l.quantityLabel,
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.numbers),
                       ),
                       keyboardType: TextInputType.number,
@@ -576,7 +573,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                             focusNode: focusNode,
                             decoration: InputDecoration(
                               labelText: l.cabinetOptionalLabel,
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.kitchen),
                               suffixIcon: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -625,7 +621,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                             focusNode: focusNode,
                             decoration: InputDecoration(
                               labelText: l.boxOptionalLabel,
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.inventory_2),
                               suffixIcon: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1028,7 +1023,6 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
                         controller: _controller,
                         decoration: InputDecoration(
                           hintText: l.newCategoryHint,
-                          border: const OutlineInputBorder(),
                           isDense: true,
                         ),
                         textCapitalization: TextCapitalization.words,

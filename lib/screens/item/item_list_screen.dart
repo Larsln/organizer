@@ -160,7 +160,10 @@ class _ItemListScreenState extends State<ItemListScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
             child: Text(l.delete),
           ),
         ],
@@ -197,7 +200,6 @@ class _ItemListScreenState extends State<ItemListScreen> {
           textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
             hintText: l.itemNumberHint,
-            border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => _navigateToCode(ctx, controller.text),
         ),
