@@ -1,0 +1,118 @@
+name: Organizer
+
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: de
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configFiles:
+  Debug: Config/Shared.xcconfig
+  Release: Config/Shared.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.55.0"
+
+targets:
+  Organizer:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Brand
+      - Core
+      - Labels
+      - Features
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [de, en]
+        UILaunchScreen:
+          UIColorName: Paper
+        UIAppFonts:
+          - BricolageGrotesque.ttf
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Organizer verbindet sich mit dem Server im Heimnetz, um das Inventar zu laden und zu speichern.
+        NSCameraUsageDescription: Die Kamera liest die Codes auf Etiketten und nimmt Fotos von Gegenständen auf.
+        NSPhotoLibraryUsageDescription: Fotos aus der Mediathek können einem Gegenstand hinzugefügt werden.
+        NSBluetoothAlwaysUsageDescription: Bluetooth wird für die Verbindung mit dem Brother-Etikettendrucker benötigt.
+        UISupportedExternalAccessoryProtocols:
+          - com.brother.ptcbp
+        BackendURL: $(BACKEND_URL)
+        BackendKey: $(BACKEND_KEY)
+    dependencies:
+      - package: Supabase
+        product: Supabase
+      - framework: Frameworks/BRLMPrinterKit.xcframework
+        embed: true
+
+  OrganizerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+    dependencies:
+      - target: Organizer
+
+  OrganizerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: Organizer
+    dependencies:
+      - target: Organizer
+
+schemes:
+  Organizer:
+    build:
+      targets:
+        Organizer: all
+        OrganizerTests: [test]
+        OrganizerUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - OrganizerTests
+        - OrganizerUITests
+    archive:
+      config: Release

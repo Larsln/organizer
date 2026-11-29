@@ -48,3 +48,8 @@ app.*.map.json
 supabase/.env
 supabase/volumes/db/data/
 supabase/backups/
+
+# Native app: the Xcode project is generated from native/project.yml
+native/Organizer.xcodeproj/
+native/Config/Local.xcconfig
+native/build/
