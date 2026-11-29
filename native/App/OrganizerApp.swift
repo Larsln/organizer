@@ -13,6 +13,9 @@ struct OrganizerApp: App {
             RootView()
                 .environment(session)
                 .tint(.accent)
+                // Lets tests and screenshots show the dark look where the simulator does not
+                // follow its own appearance setting.
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--dark") ? .dark : nil)
                 .task { await session.start() }
         }
     }
