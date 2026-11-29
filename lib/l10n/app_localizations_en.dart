@@ -1605,4 +1605,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickAddItems => 'Add items';
+
+  @override
+  String get quickAddTitleNoPlace => 'New item';
+
+  @override
+  String get quickAddPhoto => 'Photo';
+
+  @override
+  String quickAddPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickAddCategory => 'Category';
+
+  @override
+  String quickAddUntil(String date) {
+    return 'until $date';
+  }
+
+  @override
+  String get quickAddNote => 'Note';
+
+  @override
+  String get quickAddBarcode => 'Product code';
+
+  @override
+  String get quickAddPlace => 'Choose place';
+
+  @override
+  String get quickAddExtrasFailed =>
+      'Added, but the photo or best-before date could not be saved.';
 }

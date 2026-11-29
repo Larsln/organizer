@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,10 @@ import '../services/box_service.dart';
 import '../services/cabinet_service.dart';
 import '../services/item_location_service.dart';
 import '../services/removal_service.dart';
+import '../services/search_service.dart';
+import '../widgets/add_menu.dart';
+import '../widgets/quick_add_sheet.dart';
+import '../widgets/search_results.dart';
 import '../services/field_service.dart';
 import '../models/item_field.dart';
 import '../theme/app_theme.dart';
@@ -38,6 +44,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final _removalService = RemovalService();
   final _boxRemovalService = BoxRemovalService();
 
+  final _searchService = SearchService();
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  Timer? _searchDebounce;
+  SearchOutcome _outcome = SearchOutcome.empty;
+  bool _searching = false;
+
   bool _restoring = true;
   String? _loadedHouseholdId;
 
@@ -53,7 +66,75 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(() => setState(() {}));
     _restore();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  /// Searching happens in place: the field stays at the bottom and the hits
+  /// take over the page above it.
+  bool get _searchActive =>
+      _searchFocus.hasFocus || _searchController.text.isNotEmpty;
+
+  void _onSearchChanged(String text) {
+    _searchDebounce?.cancel();
+    if (text.trim().isEmpty) {
+      setState(() {
+        _outcome = SearchOutcome.empty;
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _searchDebounce =
+        Timer(const Duration(milliseconds: 300), () => _runSearch(text));
+  }
+
+  Future<SearchOutcome> _runSearch(String text) async {
+    final householdId = _loadedHouseholdId;
+    if (householdId == null) return SearchOutcome.empty;
+    var outcome = SearchOutcome.empty;
+    try {
+      outcome = await _searchService.search(householdId, text);
+    } catch (_) {
+      // Shown as "nothing found"; the next keystroke tries again.
+    }
+    if (mounted && _searchController.text == text) {
+      setState(() {
+        _outcome = outcome;
+        _searching = false;
+      });
+    }
+    return outcome;
+  }
+
+  /// Enter on a code that stands for exactly one thing opens it directly.
+  Future<void> _onSearchSubmitted(String text) async {
+    _searchDebounce?.cancel();
+    final hit = (await _runSearch(text)).directHit;
+    if (hit != null && mounted) _openResult(hit);
+  }
+
+  void _closeSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _outcome = SearchOutcome.empty;
+      _searching = false;
+    });
+  }
+
+  Future<void> _openResult(SearchResult result) async {
+    _searchFocus.unfocus();
+    await _open(result.route);
   }
 
   /// Without a household this opens the one used last; only if there is
@@ -163,33 +244,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showCreateMenu() {
-    final l = AppLocalizations.of(context)!;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (icon, label, route) in [
-              (Icons.sell_outlined, l.createItem, '/items/create'),
-              (Icons.inventory_2_outlined, l.createBox, '/boxes/create'),
-              (Icons.kitchen_outlined, l.createCabinet, '/cabinets/create'),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(label),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _open(route);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -223,30 +277,79 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return PopScope(
-      // The root screen: there is nothing to go back to.
+      // The root screen: there is nothing to go back to. Back only leaves
+      // the search.
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searchActive) _closeSearch();
+      },
       child: Scaffold(
         body: SafeArea(
           bottom: false,
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              children: [
-                _HouseholdTitle(
-                  name: household.name,
-                  onTap: () => _showHouseholdMenu(household),
+          child: _searchActive
+              ? (_searchController.text.trim().isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text(
+                          l.searchHint,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  : SearchResultsList(
+                      outcome: _outcome,
+                      searching: _searching,
+                      onOpen: _openResult,
+                    ))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                    children: [
+                      _HouseholdTitle(
+                        name: household.name,
+                        onTap: () => _showHouseholdMenu(household),
+                      ),
+                      const SizedBox(height: 20),
+                      ..._content(l),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 20),
-                ..._content(l),
-              ],
-            ),
-          ),
         ),
         bottomNavigationBar: _ActionBar(
-          onCreate: _showCreateMenu,
-          onSearch: () => _open('/search'),
+          searchController: _searchController,
+          searchFocus: _searchFocus,
+          searchActive: _searchActive,
+          onSearchChanged: _onSearchChanged,
+          onSearchSubmitted: _onSearchSubmitted,
+          onCloseSearch: _closeSearch,
           onScan: () => _open('/scan'),
+          addEntries: [
+            AddMenuEntry(
+              icon: Icons.sell_outlined,
+              label: l.createItem,
+              onTap: () async {
+                final added = await QuickAddSheet.show(context,
+                    householdId: household.id);
+                if (added && mounted) _load();
+              },
+            ),
+            AddMenuEntry(
+              icon: Icons.inventory_2_outlined,
+              label: l.createBox,
+              onTap: () => _open('/boxes/create'),
+            ),
+            AddMenuEntry(
+              icon: Icons.kitchen_outlined,
+              label: l.createCabinet,
+              onTap: () => _open('/cabinets/create'),
+            ),
+          ],
         ),
       ),
     );
@@ -495,94 +598,109 @@ class _OutSummary extends StatelessWidget {
   }
 }
 
-/// Add, search and scan, in reach of the thumb.
+/// Add, search and scan, in reach of the thumb. The search field is a real
+/// field: typing happens here and the bar rides up on the keyboard.
 class _ActionBar extends StatelessWidget {
-  final VoidCallback onCreate;
-  final VoidCallback onSearch;
+  final TextEditingController searchController;
+  final FocusNode searchFocus;
+  final bool searchActive;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String> onSearchSubmitted;
+  final VoidCallback onCloseSearch;
   final VoidCallback onScan;
+  final List<AddMenuEntry> addEntries;
 
   const _ActionBar({
-    required this.onCreate,
-    required this.onSearch,
+    required this.searchController,
+    required this.searchFocus,
+    required this.searchActive,
+    required this.onSearchChanged,
+    required this.onSearchSubmitted,
+    required this.onCloseSearch,
     required this.onScan,
+    required this.addEntries,
   });
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     const height = 54.0;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    );
 
     return Material(
       color: scheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              SizedBox(
-                width: height,
-                height: height,
-                child: IconButton.outlined(
-                  key: const Key('home-create'),
-                  onPressed: onCreate,
-                  tooltip: l.add,
-                  style: IconButton.styleFrom(
-                    shape: shape,
-                    side: BorderSide(color: scheme.outlineVariant),
-                    backgroundColor: scheme.surfaceContainerLow,
+      child: Padding(
+        // The bar sits on top of the keyboard while typing.
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: SafeArea(
+          top: false,
+          bottom: keyboard == 0,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, keyboard == 0 ? 4 : 8),
+            child: Row(
+              children: [
+                if (!searchActive) ...[
+                  AddSquareButton(
+                    entries: addEntries,
+                    tooltip: l.add,
+                    size: height,
                   ),
-                  icon: const Icon(Icons.add),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Material(
-                  color: scheme.surfaceContainer,
-                  shape: shape.copyWith(
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const Key('home-search'),
-                    onTap: onSearch,
-                    child: SizedBox(
-                      height: height,
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 14),
-                          Icon(Icons.search, color: scheme.onSurfaceVariant),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l.homeSearch,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: scheme.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: SizedBox(
+                    height: height,
+                    child: TextField(
+                      key: const Key('home-search'),
+                      controller: searchController,
+                      focusNode: searchFocus,
+                      onChanged: onSearchChanged,
+                      onSubmitted: onSearchSubmitted,
+                      textInputAction: TextInputAction.search,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        hintText: l.homeSearch,
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: searchActive
+                            ? IconButton(
+                                key: const Key('home-search-close'),
+                                icon: const Icon(Icons.close),
+                                tooltip: l.close,
+                                onPressed: onCloseSearch,
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: scheme.surfaceContainer,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
+                        enabledBorder: border,
+                        focusedBorder: border.copyWith(
+                          borderSide:
+                              BorderSide(color: scheme.primary, width: 2),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                height: height,
-                child: FilledButton.icon(
-                  key: const Key('home-scan'),
-                  onPressed: onScan,
-                  style: FilledButton.styleFrom(shape: shape),
-                  icon: const Icon(Icons.qr_code_scanner),
-                  label: Text(l.navScan),
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: height,
+                  child: FilledButton.icon(
+                    key: const Key('home-scan'),
+                    onPressed: onScan,
+                    style: FilledButton.styleFrom(shape: shape),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(l.navScan),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

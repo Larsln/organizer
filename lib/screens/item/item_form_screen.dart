@@ -207,7 +207,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
         final item = await _itemService.getItem(widget.itemId!);
         _titleController.text = item.title;
         _descriptionController.text = item.description;
-        _selectedCategories = List.from(item.tags);
+        _selectedCategories = List.from(item.categories);
         _quantityController.text = item.quantity.toString();
         _originalQuantity = item.quantity;
         _externalBarcode = item.externalBarcode.isEmpty ? null : item.externalBarcode;
@@ -301,7 +301,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
         final fields = <String, dynamic>{
           'title': _titleController.text.trim(),
           'description': _descriptionController.text.trim(),
-          'tags': _selectedCategories,
+          'categories': _selectedCategories,
           'external_barcode': _externalBarcode ?? '',
         };
         await _itemService.updateItem(widget.itemId!, fields);
@@ -331,7 +331,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
           boxId: _selectedBoxId,
           cabinetId: _selectedCabinetId,
           description: _descriptionController.text.trim(),
-          tagNames: _selectedCategories,
+          categoryNames: _selectedCategories,
           quantity: int.tryParse(_quantityController.text.trim()) ?? 1,
           externalBarcode: _externalBarcode,
         );

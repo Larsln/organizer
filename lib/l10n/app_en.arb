@@ -835,5 +835,24 @@
   "quickAddDone": "Done",
   "quickAddHint": "Name of the item",
   "quickAddMore": "More details",
-  "quickAddItems": "Add items"
+  "quickAddItems": "Add items",
+  "quickAddTitleNoPlace": "New item",
+  "quickAddPhoto": "Photo",
+  "quickAddPhotos": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@quickAddPhotos": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quickAddCategory": "Category",
+  "quickAddUntil": "until {date}",
+  "@quickAddUntil": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "quickAddNote": "Note",
+  "quickAddBarcode": "Product code",
+  "quickAddPlace": "Choose place",
+  "quickAddExtrasFailed": "Added, but the photo or best-before date could not be saved."
 }

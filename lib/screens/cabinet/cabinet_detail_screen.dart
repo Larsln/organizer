@@ -17,6 +17,7 @@ import '../../widgets/qr_print_page.dart';
 import '../../widgets/entity_actions.dart';
 import '../../widgets/item_sections.dart';
 import '../../widgets/quick_add_sheet.dart';
+import '../../widgets/add_menu.dart';
 import '../../widgets/brother_print_sheet.dart';
 import '../../services/brother_print_service.dart';
 import 'package:organizer/l10n/app_localizations.dart';
@@ -309,52 +310,38 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
     }
   }
 
-  /// Items are added in a row with the quick dialog; boxes and items that
-  /// need more than a name go through their form.
-  void _showAddMenu() {
-    final l = AppLocalizations.of(context)!;
-    final household =
-        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
-    if (household == null) return;
-
+  /// What the plus offers here: items go in one after the other through the
+  /// quick dialog, a box through its form.
+  List<AddMenuEntry> _addEntries(AppLocalizations l) {
     Future<void> openForm(String route) async {
       await context.push(route);
       if (mounted) _loadData();
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.sell_outlined),
-              title: Text(l.quickAddItems),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                final added = await QuickAddSheet.show(
-                  context,
-                  householdId: household.id,
-                  placeName: _cabinet?.title ?? '',
-                  cabinetId: widget.cabinetId,
-                  onMoreDetails: () => openForm('/items/create?cabinetId=${widget.cabinetId}'),
-                );
-                if (added && mounted) _loadData();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: Text(l.createBox),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                openForm('/boxes/create?cabinetId=${widget.cabinetId}');
-              },
-            ),
-          ],
-        ),
+    return [
+      AddMenuEntry(
+        icon: Icons.sell_outlined,
+        label: l.quickAddItems,
+        onTap: () async {
+          final household = Provider.of<HouseholdProvider>(context,
+                  listen: false)
+              .currentHousehold;
+          if (household == null) return;
+          final added = await QuickAddSheet.show(
+            context,
+            householdId: household.id,
+            placeName: _cabinet?.title ?? '',
+            cabinetId: widget.cabinetId,
+          );
+          if (added && mounted) _loadData();
+        },
       ),
-    );
+      AddMenuEntry(
+        icon: Icons.inventory_2_outlined,
+        label: l.createBox,
+        onTap: () => openForm('/boxes/create?cabinetId=${widget.cabinetId}'),
+      ),
+    ];
   }
 
   @override
@@ -411,6 +398,17 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
         ],
       ),
       body: _buildBody(),
+      floatingActionButton: _cabinet == null
+          ? null
+          : AddMenu(
+              entries: _addEntries(l),
+              builder: (context, toggle) => FloatingActionButton(
+                key: const Key('add-button'),
+                onPressed: toggle,
+                tooltip: l.add,
+                child: const Icon(Icons.add),
+              ),
+            ),
     );
   }
 
@@ -508,11 +506,8 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
           ),
 
           const SizedBox(height: 24),
-          SectionHeader(
-            title: l.contentsTitle,
-            action: l.contentsAdd,
-            onAction: _showAddMenu,
-          ),
+          SectionHeader(title: l.contentsTitle),
+          const SizedBox(height: 8),
           if (_boxes.isEmpty && _items.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),

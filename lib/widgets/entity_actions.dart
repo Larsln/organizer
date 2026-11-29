@@ -34,11 +34,14 @@ Future<void> printEntityLabel(
 /// The two actions every detail screen keeps under the thumb: a secondary one
 /// on the left and the main one filling the rest.
 class DetailActionBar extends StatelessWidget {
+  /// An optional square button on the far left, e.g. the plus.
+  final Widget? leading;
   final Widget secondary;
   final Widget primary;
 
   const DetailActionBar({
     super.key,
+    this.leading,
     required this.secondary,
     required this.primary,
   });
@@ -50,8 +53,9 @@ class DetailActionBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 10)],
             secondary,
-            const SizedBox(width: 12),
+            SizedBox(width: leading != null ? 10 : 12),
             Expanded(child: primary),
           ],
         ),

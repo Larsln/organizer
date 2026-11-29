@@ -1620,4 +1620,42 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get quickAddItems => 'Gegenstände hinzufügen';
+
+  @override
+  String get quickAddTitleNoPlace => 'Gegenstand anlegen';
+
+  @override
+  String get quickAddPhoto => 'Foto';
+
+  @override
+  String quickAddPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Fotos',
+      one: '1 Foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickAddCategory => 'Kategorie';
+
+  @override
+  String quickAddUntil(String date) {
+    return 'bis $date';
+  }
+
+  @override
+  String get quickAddNote => 'Notiz';
+
+  @override
+  String get quickAddBarcode => 'Produktcode';
+
+  @override
+  String get quickAddPlace => 'Ort wählen';
+
+  @override
+  String get quickAddExtrasFailed =>
+      'Angelegt, aber Foto oder Haltbarkeit konnten nicht gespeichert werden.';
 }

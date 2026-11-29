@@ -20,7 +20,6 @@ import 'screens/item/item_list_screen.dart';
 import 'screens/item/item_detail_screen.dart';
 import 'screens/item/item_form_screen.dart';
 import 'screens/scan/scan_screen.dart';
-import 'screens/search/search_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -142,10 +141,6 @@ GoRouter createRouter(AuthProvider authProvider) {
       GoRoute(
         path: '/scan',
         builder: (context, state) => const ScanScreen(),
-      ),
-      GoRoute(
-        path: '/search',
-        builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(
         path: '/removals',

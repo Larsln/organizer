@@ -835,5 +835,24 @@
   "quickAddDone": "Fertig",
   "quickAddHint": "Name des Gegenstands",
   "quickAddMore": "Mehr Angaben",
-  "quickAddItems": "Gegenstände hinzufügen"
+  "quickAddItems": "Gegenstände hinzufügen",
+  "quickAddTitleNoPlace": "Gegenstand anlegen",
+  "quickAddPhoto": "Foto",
+  "quickAddPhotos": "{count, plural, =1{1 Foto} other{{count} Fotos}}",
+  "@quickAddPhotos": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "quickAddCategory": "Kategorie",
+  "quickAddUntil": "bis {date}",
+  "@quickAddUntil": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "quickAddNote": "Notiz",
+  "quickAddBarcode": "Produktcode",
+  "quickAddPlace": "Ort wählen",
+  "quickAddExtrasFailed": "Angelegt, aber Foto oder Haltbarkeit konnten nicht gespeichert werden."
 }

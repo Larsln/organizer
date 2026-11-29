@@ -2863,6 +2863,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add items'**
   String get quickAddItems;
+
+  /// No description provided for @quickAddTitleNoPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'New item'**
+  String get quickAddTitleNoPlace;
+
+  /// No description provided for @quickAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get quickAddPhoto;
+
+  /// No description provided for @quickAddPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String quickAddPhotos(int count);
+
+  /// No description provided for @quickAddCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get quickAddCategory;
+
+  /// No description provided for @quickAddUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'until {date}'**
+  String quickAddUntil(String date);
+
+  /// No description provided for @quickAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get quickAddNote;
+
+  /// No description provided for @quickAddBarcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Product code'**
+  String get quickAddBarcode;
+
+  /// No description provided for @quickAddPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose place'**
+  String get quickAddPlace;
+
+  /// No description provided for @quickAddExtrasFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Added, but the photo or best-before date could not be saved.'**
+  String get quickAddExtrasFailed;
 }
 
 class _AppLocalizationsDelegate

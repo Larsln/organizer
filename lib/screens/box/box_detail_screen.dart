@@ -19,6 +19,7 @@ import '../../widgets/qr_print_page.dart';
 import '../../widgets/entity_actions.dart';
 import '../../widgets/item_sections.dart';
 import '../../widgets/quick_add_sheet.dart';
+import '../../widgets/add_menu.dart';
 import '../../widgets/move_sheet.dart';
 import '../../services/cabinet_service.dart';
 import '../../widgets/brother_print_sheet.dart';
@@ -373,52 +374,38 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
     return null;
   }
 
-  /// Items are added in a row with the quick dialog; boxes and items that
-  /// need more than a name go through their form.
-  void _showAddMenu() {
-    final l = AppLocalizations.of(context)!;
-    final household =
-        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
-    if (household == null) return;
-
+  /// What the plus offers here: items go in one after the other through the
+  /// quick dialog, a box through its form.
+  List<AddMenuEntry> _addEntries(AppLocalizations l) {
     Future<void> openForm(String route) async {
       await context.push(route);
       if (mounted) _loadData();
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.sell_outlined),
-              title: Text(l.quickAddItems),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                final added = await QuickAddSheet.show(
-                  context,
-                  householdId: household.id,
-                  placeName: _box?.title ?? '',
-                  boxId: widget.boxId,
-                  onMoreDetails: () => openForm('/items/create?boxId=${widget.boxId}'),
-                );
-                if (added && mounted) _loadData();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: Text(l.createBox),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                openForm('/boxes/create?parentBoxId=${widget.boxId}');
-              },
-            ),
-          ],
-        ),
+    return [
+      AddMenuEntry(
+        icon: Icons.sell_outlined,
+        label: l.quickAddItems,
+        onTap: () async {
+          final household = Provider.of<HouseholdProvider>(context,
+                  listen: false)
+              .currentHousehold;
+          if (household == null) return;
+          final added = await QuickAddSheet.show(
+            context,
+            householdId: household.id,
+            placeName: _box?.title ?? '',
+            boxId: widget.boxId,
+          );
+          if (added && mounted) _loadData();
+        },
       ),
-    );
+      AddMenuEntry(
+        icon: Icons.inventory_2_outlined,
+        label: l.createBox,
+        onTap: () => openForm('/boxes/create?parentBoxId=${widget.boxId}'),
+      ),
+    ];
   }
 
   @override
@@ -478,10 +465,11 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
       bottomNavigationBar: _box == null
           ? null
           : DetailActionBar(
-              secondary: FilledButton.tonalIcon(
+              leading: AddSquareButton(entries: _addEntries(l), tooltip: l.add),
+              // No icon here: with the plus on the left the bar is full.
+              secondary: FilledButton.tonal(
                 onPressed: _move,
-                icon: const Icon(Icons.drive_file_move_outline),
-                label: Text(l.moveItem, maxLines: 1, softWrap: false),
+                child: Text(l.moveItem, maxLines: 1, softWrap: false),
               ),
               primary: _activeRemoval == null
                   ? FilledButton.icon(
@@ -608,11 +596,8 @@ class _BoxDetailScreenState extends State<BoxDetailScreen> {
           ),
 
           const SizedBox(height: 24),
-          SectionHeader(
-            title: l.contentsTitle,
-            action: l.contentsAdd,
-            onAction: _showAddMenu,
-          ),
+          SectionHeader(title: l.contentsTitle),
+          const SizedBox(height: 8),
           if (_childBoxes.isEmpty && _items.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),

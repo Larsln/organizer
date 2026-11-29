@@ -20,7 +20,7 @@ import 'package:organizer/screens/home_screen.dart';
 import 'package:organizer/screens/household/create_household_screen.dart';
 import 'package:organizer/screens/household/household_list_screen.dart';
 import 'package:organizer/screens/item/item_detail_screen.dart';
-import 'package:organizer/screens/search/search_screen.dart';
+import 'package:organizer/widgets/search_results.dart';
 import 'package:organizer/services/box_service.dart';
 import 'package:organizer/services/cabinet_service.dart';
 import 'package:organizer/services/household_service.dart';
@@ -228,6 +228,38 @@ void main() {
     await _waitFor(tester, find.text('2/3'));
     await shot('07_box_detail');
 
+    // A box has its own plus.
+    await tester.tap(find.byKey(const Key('add-button')));
+    await _waitFor(tester, find.text('Gegenstände hinzufügen'));
+    await shot('07b_box_add_menu');
+
+    // Adding in a row: name, number and category without leaving the sheet.
+    await tester.tap(find.text('Gegenstände hinzufügen'));
+    final nameField = find.byKey(const Key('quick-add-name'));
+    await _waitFor(tester, nameField);
+    await tester.enterText(nameField, 'Zollstock');
+    await tester.tap(find.byKey(const Key('quick-add-more')));
+    await tester.tap(find.text('Kategorie'));
+    await _waitFor(tester, find.byType(ChoiceChip));
+    await tester.tap(find.byType(ChoiceChip).first);
+    await _settle(tester, 400);
+    await shot('07c_quick_add');
+    await tester.tap(find.byKey(const Key('quick-add-submit')));
+    await _waitFor(tester, find.text('2 × Zollstock'));
+    await shot('07d_quick_add_added');
+    await tester.tap(find.text('Fertig'));
+    await _waitFor(
+      tester,
+      find.descendant(
+        of: find.byType(ItemCard),
+        matching: find.text('Zollstock'),
+      ),
+    );
+    final added = (await items.searchItems(householdId, 'Zollstock')).single;
+    expect(added.quantity, 2);
+    expect(added.categories, hasLength(1),
+        reason: 'the chosen category must be saved with the item');
+
     await tester.tap(find.text('Akkuschrauber'));
     await _waitFor(tester, find.byType(ItemDetailScreen));
     await _waitFor(tester, find.text('Akkuschrauber'));
@@ -246,16 +278,21 @@ void main() {
     await _back(tester);
     await _waitFor(tester, find.text('Kellerregal'));
 
-    // ── Search, including characters that are filter syntax in PostgREST ──
-    await tester.tap(find.byKey(const Key('home-search')));
-    await _waitFor(tester, find.byType(SearchScreen));
-    await tester.enterText(find.byType(TextField).last, 'Akku');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await _waitFor(tester, find.text('Akkuschrauber'));
+    // ── Search in place, including characters that are filter syntax ─────
+    final searchField = find.byKey(const Key('home-search'));
+    await tester.tap(searchField);
+    await _settle(tester, 600);
+    await tester.enterText(searchField, 'Akku');
+    await _waitFor(
+      tester,
+      find.descendant(
+        of: find.byType(SearchResultsList),
+        matching: find.text('Akkuschrauber'),
+      ),
+    );
     await shot('10_search');
 
-    await tester.enterText(find.byType(TextField).last, 'a,b(c).d"e');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.enterText(searchField, 'a,b(c).d"e');
     await _settle(tester, 2500);
     expect(tester.takeException(), isNull);
     expect(
@@ -266,8 +303,16 @@ void main() {
       (await items.searchItems(householdId, 'Akku')).map((i) => i.title),
       ['Akkuschrauber'],
     );
-    await _back(tester);
+    await tester.tap(find.byKey(const Key('home-search-close')));
     await _waitFor(tester, find.text('Kellerregal'));
+
+    // The plus opens its choices right at the button.
+    await tester.tap(find.byKey(const Key('add-button')));
+    await _waitFor(tester, find.text('Schrank erstellen'));
+    await shot('10b_add_menu');
+    // Tapping the plus again closes the menu.
+    await tester.tap(find.byKey(const Key('add-button')));
+    await _settle(tester, 600);
 
     // ── Item page: property, giving away, putting back, moving ───────────
     await tester.tap(find.text('Kellerregal'));
