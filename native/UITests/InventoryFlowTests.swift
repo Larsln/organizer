@@ -22,37 +22,7 @@ final class InventoryFlowTests: XCTestCase {
     }
 
     func testBuildAndUseAnInventory() throws {
-        // ── Sign in: a wrong password keeps the address ─────────────────────────
-        let email = element("auth-email")
-        XCTAssertTrue(email.waitForExistence(timeout: 20))
-        shot("01_login")
-        email.tap()
-        email.typeText("e2e-test@organizer.test")
-        let password = element("auth-password")
-        password.tap()
-        password.typeText("wrong-password")
-        element("auth-submit").tap()
-        XCTAssertTrue(element("auth-error").waitForExistence(timeout: 15))
-        XCTAssertEqual(email.value as? String, "e2e-test@organizer.test")
-        password.tap()
-        password.typeText("e2e-test-local-only")
-        element("auth-submit").tap()
-
-        // ── A household of its own ──────────────────────────────────────────────
-        let create = element("household-create")
-        let homeTitle = element("home-household")
-        XCTAssertTrue(waitForEither(create, homeTitle, timeout: 25))
-        if homeTitle.exists {
-            homeTitle.tap()
-            press(element("menu-switch-household"))
-            XCTAssertTrue(create.waitForExistence(timeout: 10))
-        }
-        create.tap()
-        let nameField = app.alerts.firstMatch.textFields.firstMatch
-        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        nameField.typeText(household)
-        app.alerts.firstMatch.buttons["Anlegen"].tap()
-        XCTAssertTrue(app.staticTexts[household].waitForExistence(timeout: 20))
+        signInAndCreateHousehold(checkingWrongPassword: true)
         shot("02_home_empty")
 
         // ── Cabinet, box, items ─────────────────────────────────────────────────
@@ -165,7 +135,154 @@ final class InventoryFlowTests: XCTestCase {
         shot("15_home_dark")
         XCUIDevice.shared.appearance = .light
 
-        // ── Clean up: delete the household ──────────────────────────────────────
+        // ── Clean up ────────────────────────────────────────────────────────────
+        deleteHousehold()
+    }
+
+    /// The rest of what the app does with places and stock: a whole box out and back, refilling,
+    /// correcting, renaming, writing off, opening by typed code, deleting with contents, and the
+    /// household's categories.
+    func testPlacesStockAndSettings() throws {
+        signInAndCreateHousehold()
+
+        addFromMenu("add-cabinet")
+        fillPlaceForm(name: "Regal")
+        tap(label: "Regal")
+        XCTAssertTrue(app.staticTexts["Hier liegt noch nichts."].waitForExistence(timeout: 15))
+        addFromMenu("add-box")
+        fillPlaceForm(name: "Kiste A")
+        XCTAssertTrue(app.staticTexts["Kiste A"].waitForExistence(timeout: 15))
+        addFromMenu("add-items")
+        let itemName = element("quickadd-name")
+        XCTAssertTrue(itemName.waitForExistence(timeout: 10))
+        itemName.typeText("Schrauben")
+        for _ in 0..<4 { element("quickadd-more").tap() }
+        element("quickadd-submit").tap()
+        XCTAssertTrue(app.staticTexts["5 × Schrauben"].waitForExistence(timeout: 20))
+        element("quickadd-done").tap()
+        XCTAssertTrue(app.staticTexts["1 Kiste · 1 Gegenstand"].waitForExistence(timeout: 15))
+
+        // ── A whole box out and back ────────────────────────────────────────────
+        tap(label: "Kiste A")
+        XCTAssertTrue(element("box-place").waitForExistence(timeout: 15))
+        app.buttons["Entnehmen"].firstMatch.tap()
+        press(app.buttons["Kiste entnehmen"].firstMatch)
+        let putBack = app.buttons["Zurückstellen"]
+        XCTAssertTrue(putBack.waitForExistence(timeout: 15))
+        shot("20_box_out")
+        putBack.tap()
+        XCTAssertTrue(app.buttons["Entnehmen"].firstMatch.waitForExistence(timeout: 15))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // ── Refill, correct, rename ─────────────────────────────────────────────
+        tap(label: "Schrauben")
+        XCTAssertTrue(app.staticTexts["von 5 am Platz"].waitForExistence(timeout: 15))
+        app.buttons["Auffüllen"].firstMatch.tap()
+        answerAlert(with: "3", confirm: "Hinzufügen")
+        XCTAssertTrue(app.staticTexts["von 8 am Platz"].waitForExistence(timeout: 15))
+
+        chooseFromMore("Anzahl korrigieren")
+        answerAlert(with: "6", confirm: "Speichern")
+        XCTAssertTrue(app.staticTexts["von 6 am Platz"].waitForExistence(timeout: 15))
+
+        chooseFromMore("Bearbeiten")
+        let editName = app.textFields["Name"].firstMatch
+        XCTAssertTrue(editName.waitForExistence(timeout: 10))
+        editName.tap()
+        editName.typeText(" M4")
+        app.buttons["Speichern"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Schrauben M4"].waitForExistence(timeout: 15))
+
+        // ── Taken out, then never coming back ───────────────────────────────────
+        element("item-takeout").tap()
+        XCTAssertTrue(element("takeout-submit").waitForExistence(timeout: 10))
+        element("quantity-more").tap()
+        element("takeout-submit").tap()
+        let outRow = element("stock-out-row")
+        XCTAssertTrue(outRow.waitForExistence(timeout: 15))
+        outRow.tap()
+        app.buttons["Als weg verbuchen"].firstMatch.tap()
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "verbuchen")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 10))
+        book.tap()
+        XCTAssertTrue(app.staticTexts["von 4 am Platz"].waitForExistence(timeout: 15))
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Verloren"].waitForExistence(timeout: 10))
+        shot("21_written_off")
+
+        // ── Opening by a typed code ─────────────────────────────────────────────
+        backToHome()
+        element("home-scan").tap()
+        let typed = element("scan-typed")
+        XCTAssertTrue(typed.waitForExistence(timeout: 10))
+        typed.tap()
+        typed.typeText("ORG:C:1")
+        element("scan-submit").tap()
+        XCTAssertTrue(app.staticTexts["1 Kiste · 1 Gegenstand"].waitForExistence(timeout: 15))
+        shot("22_opened_by_code")
+
+        // ── Deleting a cabinet with everything in it ────────────────────────────
+        chooseFromMore("Löschen")
+        press(app.buttons["Mit Inhalt löschen"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Noch keine Schränke"].waitForExistence(timeout: 20))
+
+        // ── Categories ──────────────────────────────────────────────────────────
+        element("home-household").tap()
+        press(element("menu-household-settings"))
+        tap(label: "Kategorien und Schlagworte")
+        XCTAssertTrue(app.staticTexts["Auto"].waitForExistence(timeout: 15))
+        // The field for a new category is below the list of the existing ones.
+        let newCategory = app.textFields["Neue Kategorie"].firstMatch
+        for _ in 0..<4 where !newCategory.exists { app.swipeUp() }
+        XCTAssertTrue(newCategory.waitForExistence(timeout: 10))
+        newCategory.tap()
+        newCategory.typeText("Camping\n")
+        XCTAssertTrue(app.staticTexts["Camping"].waitForExistence(timeout: 15))
+        shot("23_categories")
+        backToHome()
+
+        deleteHousehold()
+    }
+
+    /// Signs in and opens a household made for this test run.
+    private func signInAndCreateHousehold(checkingWrongPassword: Bool = false) {
+        // ── Sign in: a wrong password keeps the address ─────────────────────────
+        let email = element("auth-email")
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
+        shot("01_login")
+        email.tap()
+        email.typeText("e2e-test@organizer.test")
+        let password = element("auth-password")
+        if checkingWrongPassword {
+            password.tap()
+            password.typeText("wrong-password")
+            element("auth-submit").tap()
+            XCTAssertTrue(element("auth-error").waitForExistence(timeout: 15))
+            XCTAssertEqual(email.value as? String, "e2e-test@organizer.test")
+        }
+        password.tap()
+        password.typeText("e2e-test-local-only")
+        element("auth-submit").tap()
+
+        // ── A household of its own ──────────────────────────────────────────────
+        let create = element("household-create")
+        let homeTitle = element("home-household")
+        XCTAssertTrue(waitForEither(create, homeTitle, timeout: 25))
+        if homeTitle.exists {
+            homeTitle.tap()
+            press(element("menu-switch-household"))
+            XCTAssertTrue(create.waitForExistence(timeout: 10))
+        }
+        create.tap()
+        let nameField = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.typeText(household)
+        app.alerts.firstMatch.buttons["Anlegen"].tap()
+        XCTAssertTrue(app.staticTexts[household].waitForExistence(timeout: 20))
+    }
+
+    /// Deletes the household of this test run from its settings.
+    private func deleteHousehold() {
         element("home-household").tap()
         press(element("menu-household-settings"))
         let delete = app.buttons["Haushalt löschen"]
@@ -174,6 +291,23 @@ final class InventoryFlowTests: XCTestCase {
         delete.tap()
         app.buttons["Endgültig löschen"].tap()
         XCTAssertTrue(app.staticTexts[household].waitForNonExistence(timeout: 20))
+    }
+
+    /// Opens the "more" menu of a detail page and chooses an entry.
+    private func chooseFromMore(_ title: String) {
+        app.buttons["Mehr"].firstMatch.tap()
+        press(app.buttons[title].firstMatch)
+    }
+
+    /// Replaces the text of the field in the alert that is showing and confirms.
+    private func answerAlert(with text: String, confirm: String) {
+        let field = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        if let current = field.value as? String, !current.isEmpty, current != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        field.typeText(text)
+        app.alerts.firstMatch.buttons[confirm].tap()
     }
 
     // MARK: Helpers
