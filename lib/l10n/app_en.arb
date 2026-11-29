@@ -634,7 +634,7 @@
       "to": { "type": "int" }
     }
   },
-  "removalConsequenceLast": "These are the last pieces. The item will be deleted afterwards.",
+  "removalConsequenceLast": "These are the last pieces. The stock will be 0 afterwards.",
   "removalConfirmBack": "Take out {count}",
   "@removalConfirmBack": {
     "placeholders": {
@@ -703,5 +703,137 @@
       "names": { "type": "String" },
       "count": { "type": "int" }
     }
-  }
+  },
+  "fieldAddTitle": "Add property",
+  "fieldFor": "for {name}",
+  "@fieldFor": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "fieldNew": "New property",
+  "fieldName": "Name of the property",
+  "fieldKindText": "Text",
+  "fieldKindNumber": "Number",
+  "fieldKindDate": "Date",
+  "fieldKindBoolean": "Yes/No",
+  "fieldIsExpiry": "This is an expiry date",
+  "fieldValue": "Value",
+  "fieldUnit": "Unit",
+  "fieldPickDate": "Choose {name}",
+  "@fieldPickDate": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "fieldAskForCategory": "Ask for this on every item in “{categories}”",
+  "@fieldAskForCategory": {
+    "placeholders": {
+      "categories": { "type": "String" }
+    }
+  },
+  "fieldRemove": "Remove property",
+  "fieldValueMissing": "Please enter a valid value.",
+  "fieldNameMissing": "Please enter a name.",
+  "fieldSaveFailed": "The property could not be saved.",
+  "fieldPresetExpiry": "Best before",
+  "fieldPresetVolume": "Volume",
+  "fieldPresetWeight": "Weight",
+  "fieldPresetSerial": "Serial number",
+  "fieldsTitle": "Properties",
+  "fieldsEmpty": "No properties yet. Add a best-before date or a volume, for example.",
+  "fieldYes": "Yes",
+  "fieldNo": "No",
+  "fieldSuggested": "add",
+  "stockInPlace": "{inPlace} of {total} in place",
+  "@stockInPlace": {
+    "placeholders": {
+      "inPlace": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "stockEmpty": "Used up",
+  "stockRefill": "Refill",
+  "stockOut": "Out",
+  "historyTitle": "History",
+  "historyOutBack": "taken out, comes back",
+  "historyReturned": "put back",
+  "historyGone": "taken out",
+  "historyEmpty": "No movements yet.",
+  "expiringTitle": "Expires soon",
+  "expiresToday": "today",
+  "expiresInDays": "{days, plural, =1{tomorrow} other{in {days} days}}",
+  "@expiresInDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "expiredDays": "{days, plural, =1{expired yesterday} other{expired {days} days ago}}",
+  "@expiredDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "outWriteOffHint": "Is it still coming back?",
+  "outWriteOff": "Record as gone",
+  "outWrittenOff": "{name} is recorded as gone.",
+  "@outWrittenOff": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "contentsTitle": "Contents",
+  "contentsSummary": "{boxes, plural, =0{} =1{1 box · } other{{boxes} boxes · }}{items, plural, =1{1 item} other{{items} items}}",
+  "@contentsSummary": {
+    "placeholders": {
+      "boxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "contentsEmpty": "Nothing in here yet.",
+  "contentsAdd": "Put something in",
+  "invitationsWaiting": "{count, plural, =1{1 invitation is waiting for you} other{{count} invitations are waiting for you}}",
+  "@invitationsWaiting": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnSheetTitle": "Put back {name}",
+  "@returnSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "returnTo": "Back to {place}",
+  "@returnTo": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "returnElsewhere": "Put it somewhere else",
+  "returnConfirm": "Put back {count}",
+  "@returnConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnFailed": "Putting it back did not work.",
+  "genericError": "That did not work. Please try again.",
+  "photoTake": "Take photo",
+  "photoChoose": "Choose from gallery",
+  "photoAdd": "Add photo",
+  "photoDeleteTitle": "Delete photo",
+  "photoDeleteConfirm": "Do you really want to delete this photo?",
+  "photoUploadFailed": "The photo could not be uploaded.",
+  "photoDeleteFailed": "The photo could not be deleted.",
+  "quickAddTitle": "Put into {place}",
+  "@quickAddTitle": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "quickAddDone": "Done",
+  "quickAddHint": "Name of the item",
+  "quickAddMore": "More details",
+  "quickAddItems": "Add items"
 }

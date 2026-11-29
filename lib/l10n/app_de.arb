@@ -634,7 +634,7 @@
       "to": { "type": "int" }
     }
   },
-  "removalConsequenceLast": "Das sind die letzten Stücke. Der Gegenstand wird danach gelöscht.",
+  "removalConsequenceLast": "Das sind die letzten Stücke. Der Bestand ist danach 0.",
   "removalConfirmBack": "{count} entnehmen",
   "@removalConfirmBack": {
     "placeholders": {
@@ -703,5 +703,137 @@
       "names": { "type": "String" },
       "count": { "type": "int" }
     }
-  }
+  },
+  "fieldAddTitle": "Eigenschaft hinzufügen",
+  "fieldFor": "für {name}",
+  "@fieldFor": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "fieldNew": "Neue Eigenschaft",
+  "fieldName": "Name der Eigenschaft",
+  "fieldKindText": "Text",
+  "fieldKindNumber": "Zahl",
+  "fieldKindDate": "Datum",
+  "fieldKindBoolean": "Ja/Nein",
+  "fieldIsExpiry": "Das ist ein Haltbarkeitsdatum",
+  "fieldValue": "Wert",
+  "fieldUnit": "Einheit",
+  "fieldPickDate": "{name} wählen",
+  "@fieldPickDate": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "fieldAskForCategory": "Bei allen Gegenständen in „{categories}“ abfragen",
+  "@fieldAskForCategory": {
+    "placeholders": {
+      "categories": { "type": "String" }
+    }
+  },
+  "fieldRemove": "Eigenschaft entfernen",
+  "fieldValueMissing": "Bitte einen gültigen Wert eingeben.",
+  "fieldNameMissing": "Bitte einen Namen eingeben.",
+  "fieldSaveFailed": "Die Eigenschaft konnte nicht gespeichert werden.",
+  "fieldPresetExpiry": "Haltbar bis",
+  "fieldPresetVolume": "Volumen",
+  "fieldPresetWeight": "Gewicht",
+  "fieldPresetSerial": "Seriennummer",
+  "fieldsTitle": "Eigenschaften",
+  "fieldsEmpty": "Noch keine Eigenschaften. Füge z. B. Haltbarkeit oder Volumen hinzu.",
+  "fieldYes": "Ja",
+  "fieldNo": "Nein",
+  "fieldSuggested": "hinzufügen",
+  "stockInPlace": "{inPlace} von {total} am Platz",
+  "@stockInPlace": {
+    "placeholders": {
+      "inPlace": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "stockEmpty": "Aufgebraucht",
+  "stockRefill": "Auffüllen",
+  "stockOut": "Unterwegs",
+  "historyTitle": "Verlauf",
+  "historyOutBack": "entnommen, kommt zurück",
+  "historyReturned": "zurückgelegt",
+  "historyGone": "entnommen",
+  "historyEmpty": "Noch keine Bewegungen.",
+  "expiringTitle": "Läuft bald ab",
+  "expiresToday": "heute",
+  "expiresInDays": "{days, plural, =1{morgen} other{in {days} Tagen}}",
+  "@expiresInDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "expiredDays": "{days, plural, =1{seit gestern abgelaufen} other{seit {days} Tagen abgelaufen}}",
+  "@expiredDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "outWriteOffHint": "Kommt es noch zurück?",
+  "outWriteOff": "Als weg verbuchen",
+  "outWrittenOff": "{name} ist als weg verbucht.",
+  "@outWrittenOff": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "contentsTitle": "Inhalt",
+  "contentsSummary": "{boxes, plural, =0{} =1{1 Kiste · } other{{boxes} Kisten · }}{items, plural, =1{1 Gegenstand} other{{items} Gegenstände}}",
+  "@contentsSummary": {
+    "placeholders": {
+      "boxes": { "type": "int" },
+      "items": { "type": "int" }
+    }
+  },
+  "contentsEmpty": "Hier liegt noch nichts.",
+  "contentsAdd": "Etwas hineinlegen",
+  "invitationsWaiting": "{count, plural, =1{1 Einladung wartet auf dich} other{{count} Einladungen warten auf dich}}",
+  "@invitationsWaiting": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnSheetTitle": "{name} zurücklegen",
+  "@returnSheetTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "returnTo": "Zurück nach {place}",
+  "@returnTo": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "returnElsewhere": "Woanders hinlegen",
+  "returnConfirm": "{count} zurücklegen",
+  "@returnConfirm": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "returnFailed": "Zurücklegen hat nicht geklappt.",
+  "genericError": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "photoTake": "Foto aufnehmen",
+  "photoChoose": "Aus Galerie wählen",
+  "photoAdd": "Foto hinzufügen",
+  "photoDeleteTitle": "Foto löschen",
+  "photoDeleteConfirm": "Soll dieses Foto wirklich gelöscht werden?",
+  "photoUploadFailed": "Das Foto konnte nicht hochgeladen werden.",
+  "photoDeleteFailed": "Das Foto konnte nicht gelöscht werden.",
+  "quickAddTitle": "In {place} legen",
+  "@quickAddTitle": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "quickAddDone": "Fertig",
+  "quickAddHint": "Name des Gegenstands",
+  "quickAddMore": "Mehr Angaben",
+  "quickAddItems": "Gegenstände hinzufügen"
 }

@@ -1,3 +1,4 @@
+import 'out_status.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
@@ -14,6 +15,7 @@ class BoxRemovalService {
     String? fromParentBoxId,
     String? reason,
   }) async {
+    OutStatus.instance.invalidate();
     // 1. Insert removal record
     final data = await _client
         .from('box_removals')
@@ -45,6 +47,7 @@ class BoxRemovalService {
 
   /// Marks a box removal as returned by inserting into box_returns.
   Future<void> returnBox(String removalId) async {
+    OutStatus.instance.invalidate();
     await _client.from('box_returns').insert({
       'removal_id': removalId,
       'returned_by': _userId,

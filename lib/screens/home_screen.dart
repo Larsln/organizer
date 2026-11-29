@@ -13,6 +13,8 @@ import '../services/box_service.dart';
 import '../services/cabinet_service.dart';
 import '../services/item_location_service.dart';
 import '../services/removal_service.dart';
+import '../services/field_service.dart';
+import '../models/item_field.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entity_card.dart';
 import 'removal/out_tab.dart';
@@ -43,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ItemBox> _looseBoxes = [];
   List<Item> _looseItems = [];
   List<String> _outTitles = [];
+  List<ExpiringItem> _expiring = [];
+  int _invitations = 0;
   bool _loading = true;
   bool _failed = false;
 
@@ -56,6 +60,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// none to open does it hand over to the household list.
   Future<void> _restore() async {
     final provider = context.read<HouseholdProvider>();
+    // initState runs while the tree is being built; the provider must not
+    // notify its listeners before that is finished.
+    await Future<void>.delayed(Duration.zero);
     final ok = await provider.restoreHousehold();
     if (!mounted) return;
     if (ok) {
@@ -80,6 +87,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _removalService.getActiveRemovals(householdId),
         _boxRemovalService.getActiveBoxRemovals(householdId),
       ]);
+      // Extras: the page works without them.
+      final expiring = await FieldService()
+          .getExpiring(householdId)
+          .catchError((Object _) => <ExpiringItem>[]);
+      if (!mounted || householdId != _loadedHouseholdId) return;
+      final households = context.read<HouseholdProvider>();
+      await households.loadMyInvitations();
       if (!mounted || householdId != _loadedHouseholdId) return;
 
       final outTitles = <String>{
@@ -92,6 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _looseBoxes = results[1] as List<ItemBox>;
         _looseItems = results[2] as List<Item>;
         _outTitles = outTitles.toList();
+        _expiring = expiring;
+        _invitations = households.myInvitations.length;
         _loading = false;
       });
     } catch (_) {
@@ -131,6 +147,14 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () {
                 Navigator.of(ctx).pop();
                 context.push('/households');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: Text(l.settings),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                context.push('/settings');
               },
             ),
           ],
@@ -252,9 +276,56 @@ class _HomeScreenState extends State<HomeScreen> {
     final nothingYet =
         _cabinets.isEmpty && _looseBoxes.isEmpty && _looseItems.isEmpty;
 
+    final today = DateTime.now();
+
     return [
+      if (_invitations > 0) ...[
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: Text(l.invitationsWaiting(_invitations)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open('/invitations'),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_outTitles.isNotEmpty) ...[
         _OutSummary(titles: _outTitles, onTap: () => _open('/removals')),
+        const SizedBox(height: 24),
+      ],
+      if (_expiring.isNotEmpty) ...[
+        _SectionTitle(l.expiringTitle),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (index, e) in _expiring.take(5).indexed) ...[
+                if (index > 0) const Divider(height: 1, indent: 16),
+                ListTile(
+                  title: Text(e.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: Text(
+                    switch (e.daysFrom(today)) {
+                      0 => l.expiresToday,
+                      < 0 => l.expiredDays(-e.daysFrom(today)),
+                      _ => l.expiresInDays(e.daysFrom(today)),
+                    },
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: e.daysFrom(today) <= 7
+                          ? OrganizerColors.of(context).out
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () => _open('/items/${e.itemId}'),
+                ),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(height: 24),
       ],
       if (nothingYet) ...[

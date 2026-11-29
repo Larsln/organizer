@@ -39,7 +39,7 @@ class _CreateHouseholdScreenState extends State<CreateHouseholdScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? l.failedToCreateHousehold),
+          content: Text(l.failedToCreateHousehold),
           behavior: SnackBarBehavior.floating,
         ),
       );

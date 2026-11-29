@@ -1246,7 +1246,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removalConsequenceLast =>
-      'These are the last pieces. The item will be deleted afterwards.';
+      'These are the last pieces. The stock will be 0 afterwards.';
 
   @override
   String removalConfirmBack(int count) {
@@ -1352,4 +1352,257 @@ class AppLocalizationsEn extends AppLocalizations {
   String homeOutMore(String names, int count) {
     return '$names and $count more';
   }
+
+  @override
+  String get fieldAddTitle => 'Add property';
+
+  @override
+  String fieldFor(String name) {
+    return 'for $name';
+  }
+
+  @override
+  String get fieldNew => 'New property';
+
+  @override
+  String get fieldName => 'Name of the property';
+
+  @override
+  String get fieldKindText => 'Text';
+
+  @override
+  String get fieldKindNumber => 'Number';
+
+  @override
+  String get fieldKindDate => 'Date';
+
+  @override
+  String get fieldKindBoolean => 'Yes/No';
+
+  @override
+  String get fieldIsExpiry => 'This is an expiry date';
+
+  @override
+  String get fieldValue => 'Value';
+
+  @override
+  String get fieldUnit => 'Unit';
+
+  @override
+  String fieldPickDate(String name) {
+    return 'Choose $name';
+  }
+
+  @override
+  String fieldAskForCategory(String categories) {
+    return 'Ask for this on every item in “$categories”';
+  }
+
+  @override
+  String get fieldRemove => 'Remove property';
+
+  @override
+  String get fieldValueMissing => 'Please enter a valid value.';
+
+  @override
+  String get fieldNameMissing => 'Please enter a name.';
+
+  @override
+  String get fieldSaveFailed => 'The property could not be saved.';
+
+  @override
+  String get fieldPresetExpiry => 'Best before';
+
+  @override
+  String get fieldPresetVolume => 'Volume';
+
+  @override
+  String get fieldPresetWeight => 'Weight';
+
+  @override
+  String get fieldPresetSerial => 'Serial number';
+
+  @override
+  String get fieldsTitle => 'Properties';
+
+  @override
+  String get fieldsEmpty =>
+      'No properties yet. Add a best-before date or a volume, for example.';
+
+  @override
+  String get fieldYes => 'Yes';
+
+  @override
+  String get fieldNo => 'No';
+
+  @override
+  String get fieldSuggested => 'add';
+
+  @override
+  String stockInPlace(int inPlace, int total) {
+    return '$inPlace of $total in place';
+  }
+
+  @override
+  String get stockEmpty => 'Used up';
+
+  @override
+  String get stockRefill => 'Refill';
+
+  @override
+  String get stockOut => 'Out';
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyOutBack => 'taken out, comes back';
+
+  @override
+  String get historyReturned => 'put back';
+
+  @override
+  String get historyGone => 'taken out';
+
+  @override
+  String get historyEmpty => 'No movements yet.';
+
+  @override
+  String get expiringTitle => 'Expires soon';
+
+  @override
+  String get expiresToday => 'today';
+
+  @override
+  String expiresInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'in $days days',
+      one: 'tomorrow',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String expiredDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'expired $days days ago',
+      one: 'expired yesterday',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outWriteOffHint => 'Is it still coming back?';
+
+  @override
+  String get outWriteOff => 'Record as gone';
+
+  @override
+  String outWrittenOff(String name) {
+    return '$name is recorded as gone.';
+  }
+
+  @override
+  String get contentsTitle => 'Contents';
+
+  @override
+  String contentsSummary(int boxes, int items) {
+    String _temp0 = intl.Intl.pluralLogic(
+      boxes,
+      locale: localeName,
+      other: '$boxes boxes · ',
+      one: '1 box · ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      items,
+      locale: localeName,
+      other: '$items items',
+      one: '1 item',
+    );
+    return '$_temp0$_temp1';
+  }
+
+  @override
+  String get contentsEmpty => 'Nothing in here yet.';
+
+  @override
+  String get contentsAdd => 'Put something in';
+
+  @override
+  String invitationsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invitations are waiting for you',
+      one: '1 invitation is waiting for you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String returnSheetTitle(String name) {
+    return 'Put back $name';
+  }
+
+  @override
+  String returnTo(String place) {
+    return 'Back to $place';
+  }
+
+  @override
+  String get returnElsewhere => 'Put it somewhere else';
+
+  @override
+  String returnConfirm(int count) {
+    return 'Put back $count';
+  }
+
+  @override
+  String get returnFailed => 'Putting it back did not work.';
+
+  @override
+  String get genericError => 'That did not work. Please try again.';
+
+  @override
+  String get photoTake => 'Take photo';
+
+  @override
+  String get photoChoose => 'Choose from gallery';
+
+  @override
+  String get photoAdd => 'Add photo';
+
+  @override
+  String get photoDeleteTitle => 'Delete photo';
+
+  @override
+  String get photoDeleteConfirm => 'Do you really want to delete this photo?';
+
+  @override
+  String get photoUploadFailed => 'The photo could not be uploaded.';
+
+  @override
+  String get photoDeleteFailed => 'The photo could not be deleted.';
+
+  @override
+  String quickAddTitle(String place) {
+    return 'Put into $place';
+  }
+
+  @override
+  String get quickAddDone => 'Done';
+
+  @override
+  String get quickAddHint => 'Name of the item';
+
+  @override
+  String get quickAddMore => 'More details';
+
+  @override
+  String get quickAddItems => 'Add items';
 }

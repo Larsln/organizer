@@ -25,6 +25,20 @@ cd supabase && docker compose up -d
 Das Schema liegt in `supabase/volumes/db/init`, Änderungen danach in
 `supabase/volumes/db/migrations` (der Reihe nach einspielen).
 
+Die Migrationen ab 022 gehören zu diesem Stand:
+
+- `022_fields_photos.sql`: freie Eigenschaften für Gegenstände (mit
+  Haltbarkeit) und Fotos, die nur der eigene Haushalt lesen und ändern darf.
+  Läuft als Rolle `postgres`.
+- `023_stock_zero.sql`: erlaubt einen Bestand von 0 an einem Ort. Muss als
+  Besitzer der Tabellen laufen (`supabase_admin`). Solange sie fehlt, löscht
+  die App einen Gegenstand, wenn das letzte Stück dauerhaft entnommen wird.
+
+```sh
+docker exec -i supabase-db psql -U postgres -d postgres \
+  < supabase/volumes/db/migrations/022_fields_photos.sql
+```
+
 iOS erlaubt unverschlüsseltes HTTP nur ins lokale Netz
 (`NSAllowsLocalNetworking`). Ein Backend außerhalb des Heimnetzes muss HTTPS
 mit gültigem Zertifikat sprechen.
@@ -66,6 +80,19 @@ QR-Code mit dem Kurzcode in der Mitte, Titel darunter. Auf schmalerem Band:
 Data-Matrix-Code, Kurzcode und Titel nebeneinander. Drei Formate stehen zur
 Wahl: Code + Text, nur Code, Mini (nur Data-Matrix-Code). Der zuletzt benutzte Drucker
 wird gemerkt. Auf anderen Plattformen bleibt der PDF-Druck.
+
+## Aufbau der Oberfläche
+
+- Start (`lib/screens/home_screen.dart`): eine Seite ohne Reiter. Unten eine
+  Leiste mit Anlegen, Suchen und Scannen.
+- Entnehmen, Zurücklegen, Verschieben und Eigenschaften sind Dialoge von
+  unten (`removal_dialog.dart`, `return_sheet.dart`, `move_sheet.dart`,
+  `field_sheet.dart`).
+- Was gerade unterwegs ist, lesen die Karten gemeinsam über
+  `lib/services/out_status.dart` statt einzeln.
+- Gründe für dauerhaftes Entnehmen stehen in `RemovalReason`
+  (`lib/models/item_removal.dart`); ein neuer Grund ist ein Eintrag dort
+  plus seine Übersetzung.
 
 ## iOS-Build
 

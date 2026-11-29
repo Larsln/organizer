@@ -1,3 +1,5 @@
+import 'package:organizer/l10n/app_localizations.dart';
+import '../services/photo_urls.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -29,6 +31,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
   final _supabase = Supabase.instance.client;
   final _picker = ImagePicker();
   List<ItemPhoto> _photos = [];
+  Map<String, String> _urls = {};
   bool _isLoading = true;
   bool _isUploading = false;
 
@@ -48,6 +51,8 @@ class _PhotoGalleryState extends State<PhotoGallery> {
           .eq('item_id', widget.itemId)
           .order('created_at');
       _photos = (rows as List).map((r) => ItemPhoto.fromJson(r)).toList();
+      _urls = await PhotoUrls.sign(
+          _photos.map((p) => p.storagePath).toList());
     } catch (_) {
       // Silently fail
     }
@@ -55,9 +60,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     if (mounted) setState(() => _isLoading = false);
   }
 
-  String _getPublicUrl(String storagePath) {
-    return _supabase.storage.from('item-photos').getPublicUrl(storagePath);
-  }
+  String _url(String storagePath) => _urls[storagePath] ?? '';
 
   Future<void> _addPhoto(ImageSource source) async {
     try {
@@ -92,7 +95,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to upload photo.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.photoUploadFailed)),
         );
       }
     } finally {
@@ -104,17 +107,17 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Photo'),
-        content: const Text('Are you sure you want to delete this photo?'),
+        title: Text(AppLocalizations.of(context)!.photoDeleteTitle),
+        content: Text(AppLocalizations.of(context)!.photoDeleteConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Delete'),
+            child: Text(AppLocalizations.of(context)!.delete),
           ),
         ],
       ),
@@ -129,7 +132,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to delete photo.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.photoDeleteFailed)),
         );
       }
     }
@@ -139,7 +142,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => _FullScreenPhoto(
-          imageUrl: _getPublicUrl(photo.storagePath),
+          imageUrl: _url(photo.storagePath),
           fileName: photo.fileName,
         ),
       ),
@@ -155,7 +158,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Take Photo'),
+              title: Text(AppLocalizations.of(context)!.photoTake),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _addPhoto(ImageSource.camera);
@@ -163,7 +166,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Choose from Gallery'),
+              title: Text(AppLocalizations.of(context)!.photoChoose),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _addPhoto(ImageSource.gallery);
@@ -255,7 +258,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                   child: Stack(
                     children: [
                       Image.network(
-                        _getPublicUrl(photo.storagePath),
+                        _url(photo.storagePath),
                         width: 100,
                         height: 100,
                         fit: BoxFit.cover,

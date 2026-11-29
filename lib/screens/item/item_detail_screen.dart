@@ -11,6 +11,13 @@ import '../../providers/household_provider.dart';
 import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
+import '../../services/photo_urls.dart';
+import '../../services/field_service.dart';
+import '../../services/history_service.dart';
+import '../../models/item_field.dart';
+import '../../models/item_history.dart';
+import '../../widgets/field_sheet.dart';
+import '../../widgets/item_sections.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
 import '../../widgets/entity_actions.dart';
@@ -18,7 +25,7 @@ import '../../widgets/move_sheet.dart';
 import '../../widgets/brother_print_sheet.dart';
 import '../../services/brother_print_service.dart';
 import '../removal/removal_dialog.dart';
-import '../removal/return_dialog.dart';
+import '../removal/return_sheet.dart';
 import 'correct_quantity_dialog.dart';
 import 'package:organizer/l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
@@ -41,6 +48,11 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   int _quantityOut = 0;
   List<ItemLocation> _locations = [];
   Map<String, int> _locationOut = {}; // locationId → quantity out
+  final _fieldService = FieldService();
+  final _historyService = HistoryService();
+  List<ItemFieldValue> _fieldValues = [];
+  List<FieldDefinition> _suggestedFields = [];
+  List<ItemHistoryEntry> _history = [];
   bool _isLoading = true;
   String? _error;
 
@@ -64,23 +76,45 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       ]);
       final locations = results[2] as List<ItemLocation>;
       // Load per-location quantity out in parallel
-      final outFutures = locations.map((loc) =>
-          _removalService.getQuantityOutAtLocation(
-            widget.itemId,
-            cabinetId: loc.cabinetId,
-            boxId: loc.boxId,
-          ));
+      final outFutures = locations.map(
+        (loc) => _removalService.getQuantityOutAtLocation(
+          widget.itemId,
+          cabinetId: loc.cabinetId,
+          boxId: loc.boxId,
+        ),
+      );
       final outValues = await Future.wait(outFutures);
       final locOut = <String, int>{};
       for (var i = 0; i < locations.length; i++) {
         locOut[locations[i].id] = outValues[i];
       }
+      // Properties and history are extras: the page still opens if one of
+      // them cannot be read.
+      final extras = await Future.wait<Object?>([
+        _fieldService
+            .getValues(widget.itemId)
+            .then<Object?>((v) => v, onError: (_) => null),
+        _fieldService
+            .getCategoryFields(widget.itemId)
+            .then<Object?>((v) => v, onError: (_) => null),
+        _historyService
+            .getHistory(widget.itemId)
+            .then<Object?>((v) => v, onError: (_) => null),
+      ]);
+      final values = extras[0] as List<ItemFieldValue>? ?? const [];
+      final used = {for (final v in values) v.field.id};
       if (mounted) {
         setState(() {
           _item = results[0] as Item;
           _quantityOut = results[1] as int;
           _locations = locations;
           _locationOut = locOut;
+          _fieldValues = values;
+          _suggestedFields = [
+            for (final f in extras[1] as List<FieldDefinition>? ?? const [])
+              if (!used.contains(f.id)) f,
+          ];
+          _history = extras[2] as List<ItemHistoryEntry>? ?? const [];
           _isLoading = false;
         });
       }
@@ -108,7 +142,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: Text(l.delete),
           ),
         ],
@@ -126,8 +162,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content:
-                  Text(AppLocalizations.of(context)!.failedToDeleteItem)),
+            content: Text(AppLocalizations.of(context)!.failedToDeleteItem),
+          ),
         );
       }
     }
@@ -143,11 +179,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_item!.title,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              _item!.title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 12),
             QrCodeWidget(data: data),
           ],
@@ -194,25 +231,32 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final available = _item!.quantity - _quantityOut;
 
     if (available <= 0) {
-      // All out — show return dialog
-      try {
-        final active =
-            await _removalService.getActiveRemovalsForItem(_item!.id);
-        if (!mounted || active.isEmpty) return;
-        showDialog(
-          context: context,
-          builder: (_) => ReturnDialog(
-            item: _item!,
-            removals: active,
-            onCompleted: _loadItem,
-          ),
-        );
-      } catch (_) {}
+      // Nothing left to take: what is out can only come back.
+      await _showReturnSheet();
       return;
     }
 
     final removed = await RemovalSheet.show(context, item: _item!);
     if (removed && mounted) _loadItem();
+  }
+
+  Future<void> _showReturnSheet() async {
+    final item = _item;
+    if (item == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = AppLocalizations.of(context)!;
+    try {
+      final active = await _removalService.getActiveRemovalsForItem(item.id);
+      if (!mounted) return;
+      final changed = await ReturnSheet.show(
+        context,
+        item: item,
+        removals: active,
+      );
+      if (changed && mounted) _loadItem();
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.returnFailed)));
+    }
   }
 
   Future<void> _showMoveDialog({int? quantity}) async {
@@ -242,10 +286,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     if (_item == null) return;
     showDialog(
       context: context,
-      builder: (_) => CorrectQuantityDialog(
-        item: _item!,
-        onSaved: _loadItem,
-      ),
+      builder: (_) => CorrectQuantityDialog(item: _item!, onSaved: _loadItem),
     );
   }
 
@@ -262,9 +303,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           autofocus: true,
-          decoration: InputDecoration(
-            hintText: l.addQuantityHint,
-          ),
+          decoration: InputDecoration(hintText: l.addQuantityHint),
         ),
         actions: [
           TextButton(
@@ -286,9 +325,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 }
               } catch (_) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l.moveFailedGeneric)),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(l.moveFailedGeneric)));
                 }
               }
             },
@@ -363,10 +402,16 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
-                    leading:
-                        Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                    title: Text(l.deleteItem,
-                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    leading: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: Text(
+                      l.deleteItem,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -383,7 +428,13 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 icon: const Icon(Icons.drive_file_move_outline),
                 label: Text(l.moveItem, maxLines: 1, softWrap: false),
               ),
-              primary: _quantityOut >= item.quantity
+              primary: item.quantity == 0
+                  ? FilledButton.icon(
+                      onPressed: _showAddQuantityDialog,
+                      icon: const Icon(Icons.add),
+                      label: Text(l.stockRefill),
+                    )
+                  : _quantityOut >= item.quantity
                   ? FilledButton.icon(
                       onPressed: _showRemovalDialog,
                       icon: const Icon(Icons.input),
@@ -402,7 +453,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   Widget _buildBody(Color accentColor) {
     final l = AppLocalizations.of(context)!;
 
-    if (_isLoading) {
+    if (_isLoading && _item == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -411,9 +462,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_error!,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _loadItem, child: Text(l.retry)),
           ],
@@ -423,257 +475,146 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
     final item = _item!;
     final theme = Theme.of(context);
-    final household =
-        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
-    final available = item.quantity - _quantityOut;
+    final household = Provider.of<HouseholdProvider>(
+      context,
+      listen: false,
+    ).currentHousehold;
+
+    final places = [
+      for (final loc in _locations)
+        StockPlace(
+          label: loc.boxTitle ?? loc.cabinetTitle ?? l.locationLoose,
+          detail: loc.boxContainerNumber != null
+              ? containerAlphaCode(loc.boxContainerNumber!)
+              : loc.cabinetContainerNumber != null
+              ? containerAlphaCode(loc.cabinetContainerNumber!)
+              : null,
+          inPlace: (loc.quantity - (_locationOut[loc.id] ?? 0)).clamp(
+            0,
+            loc.quantity,
+          ),
+          onTap: loc.boxId != null
+              ? () => _openPlace('/boxes/${loc.boxId}')
+              : loc.cabinetId != null
+              ? () => _openPlace('/cabinets/${loc.cabinetId}')
+              : null,
+        ),
+    ];
 
     return RefreshIndicator(
       onRefresh: _loadItem,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // Photo header
           _PhotoHeader(
             itemId: item.id,
             householdId: household?.id,
             accentColor: accentColor,
           ),
-
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Info card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Title + item number
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                style: theme.textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            CodeBadge(
-                              code: toAlphaCode(item.itemNumber),
-                              color: OrganizerColors.of(context).item,
-                              large: true,
-                            ),
-                          ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CodeBadge(
+                      code: toAlphaCode(item.itemNumber),
+                      color: theme.colorScheme.primary,
+                      large: true,
+                    ),
+                  ],
+                ),
+                if (item.categories.isNotEmpty || item.tags.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final name in [...item.categories, ...item.tags])
+                        Chip(
+                          label: Text(name),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
                         ),
-
-                        // Categories
-                        if (item.tags.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: item.tags
-                                .map((cat) => Chip(
-                                      label: Text(cat),
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      visualDensity: VisualDensity.compact,
-                                    ))
-                                .toList(),
-                          ),
-                        ],
-
-                        // Description
-                        if (item.description.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(item.description,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              )),
-                        ],
-
-                        const Divider(height: 24),
-
-                        // Quantity row — available / total
-                        Row(
-                          children: [
-                            Icon(Icons.inventory_2_outlined,
-                                size: 18, color: accentColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              l.quantityDetailLabel,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              l.quantityAvailableOf(available, item.quantity),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: accentColor,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              onPressed: _showAddQuantityDialog,
-                              icon: const Icon(Icons.add_circle_outline),
-                              tooltip: l.addQuantityTitle,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ],
-                        ),
-                      ],
+                    ],
+                  ),
+                ],
+                if (item.description.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    item.description,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ],
+                const SizedBox(height: 16),
+                StockCard(
+                  total: item.quantity,
+                  out: _quantityOut,
+                  places: places,
+                  onRefill: _showAddQuantityDialog,
+                  onReturn: _showReturnSheet,
                 ),
-              // Locations card (only when item is distributed)
-              if (_locations.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.place_outlined,
-                                size: 18, color: accentColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              l.itemLocationsTitle,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ..._locations.map((loc) {
-                          final String locationName;
-                          final String? code;
-                          final IconData icon;
-                          String? route;
-                          if (loc.cabinetId != null &&
-                              loc.cabinetTitle != null) {
-                            code = loc.cabinetContainerNumber != null
-                                ? containerAlphaCode(
-                                    loc.cabinetContainerNumber!)
-                                : null;
-                            locationName = loc.cabinetTitle!;
-                            icon = Icons.kitchen;
-                            route = '/cabinets/${loc.cabinetId}';
-                          } else if (loc.boxId != null &&
-                              loc.boxTitle != null) {
-                            code = loc.boxContainerNumber != null
-                                ? containerAlphaCode(
-                                    loc.boxContainerNumber!)
-                                : null;
-                            locationName = loc.boxTitle!;
-                            icon = Icons.inventory_2;
-                            route = '/boxes/${loc.boxId}';
-                          } else {
-                            code = null;
-                            locationName = l.locationLoose;
-                            icon = Icons.help_outline;
-                          }
-
-                          final out = _locationOut[loc.id] ?? 0;
-                          final locAvailable =
-                              (loc.quantity - out).clamp(0, loc.quantity);
-                          final Color locColor;
-                          if (locAvailable == 0) {
-                            locColor = OrganizerColors.of(context).out;
-                          } else if (locAvailable >= loc.quantity) {
-                            locColor = OrganizerColors.of(context).inPlace;
-                          } else {
-                            locColor = OrganizerColors.of(context).warning;
-                          }
-
-                          return InkWell(
-                            onTap: route != null
-                                ? () async {
-                                    await context.push(route!);
-                                    _loadItem();
-                                  }
-                                : null,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 6, horizontal: 4),
-                              child: Row(
-                                children: [
-                                  Icon(icon,
-                                      size: 16,
-                                      color: locColor),
-                                  const SizedBox(width: 8),
-                                  if (code != null) ...[
-                                    Container(
-                                      padding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme
-                                            .secondaryContainer,
-                                        borderRadius:
-                                            BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        code,
-                                        style: theme
-                                            .textTheme.labelSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: theme.colorScheme
-                                              .onSecondaryContainer,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Expanded(
-                                    child: Text(locationName,
-                                        style: theme
-                                            .textTheme.bodyMedium),
-                                  ),
-                                  Text(
-                                    '$locAvailable/${loc.quantity}',
-                                    style: theme.textTheme.titleSmall
-                                        ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: locColor,
-                                    ),
-                                  ),
-                                  if (route != null) ...[
-                                    const SizedBox(width: 4),
-                                    Icon(Icons.chevron_right,
-                                        size: 16,
-                                        color: theme.colorScheme
-                                            .onSurfaceVariant),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 24),
+                SectionHeader(
+                  title: l.fieldsTitle,
+                  action: l.add,
+                  onAction: () => _editField(),
                 ),
-              ],
+                FieldsCard(
+                  values: _fieldValues,
+                  suggested: _suggestedFields,
+                  onEdit: (value) => _editField(existing: value),
+                  onFill: (field) => _editField(preselect: field),
+                ),
+                const SizedBox(height: 24),
+                SectionHeader(title: l.historyTitle),
+                HistoryCard(entries: _history),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openPlace(String route) async {
+    await context.push(route);
+    if (mounted) _loadItem();
+  }
+
+  Future<void> _editField({
+    ItemFieldValue? existing,
+    FieldDefinition? preselect,
+  }) async {
+    final item = _item;
+    final household = Provider.of<HouseholdProvider>(
+      context,
+      listen: false,
+    ).currentHousehold;
+    if (item == null || household == null) return;
+    final changed = await FieldSheet.show(
+      context,
+      itemId: item.id,
+      itemTitle: item.title,
+      householdId: household.id,
+      categories: item.categories,
+      existing: existing,
+      preselect: preselect,
+      usedFieldIds: {for (final v in _fieldValues) v.field.id},
+    );
+    if (changed && mounted) _loadItem();
   }
 }
 
@@ -713,12 +654,19 @@ class _PhotoHeaderState extends State<_PhotoHeader> {
           .select('storage_path')
           .eq('item_id', widget.itemId)
           .order('created_at');
-      final urls = (rows as List)
-          .map((r) => _supabase.storage
-              .from('item-photos')
-              .getPublicUrl(r['storage_path'] as String))
+      final paths = (rows as List)
+          .map((r) => r['storage_path'] as String)
           .toList();
-      if (mounted) setState(() { _urls = urls; _loaded = true; });
+      final signed = await PhotoUrls.sign(paths);
+      final urls = [
+        for (final path in paths)
+          if (signed[path] != null) signed[path]!,
+      ];
+      if (mounted)
+        setState(() {
+          _urls = urls;
+          _loaded = true;
+        });
     } catch (_) {
       if (mounted) setState(() => _loaded = true);
     }
@@ -778,10 +726,7 @@ class _PhotoHeaderState extends State<_PhotoHeader> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withAlpha(90),
-                  ],
+                  colors: [Colors.transparent, Colors.black.withAlpha(90)],
                 ),
               ),
             ),

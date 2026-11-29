@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.error ?? l.loginFailed),
+          content: Text(l.loginFailed),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -75,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.error ?? l.failedToSendResetEmail),
+          content: Text(l.failedToSendResetEmail),
           behavior: SnackBarBehavior.floating,
         ),
       );

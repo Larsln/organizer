@@ -1,3 +1,4 @@
+import '../services/out_status.dart';
 import 'package:flutter/material.dart';
 
 import '../models/box.dart';
@@ -8,8 +9,7 @@ import '../models/item.dart';
 import '../screens/removal/box_removal_dialog.dart';
 import '../screens/removal/box_return_dialog.dart';
 import '../screens/removal/removal_dialog.dart';
-import '../screens/removal/return_dialog.dart';
-import '../services/box_removal_service.dart';
+import '../screens/removal/return_sheet.dart';
 import '../services/removal_service.dart';
 import '../theme/app_theme.dart';
 import 'code_badge.dart';
@@ -227,7 +227,6 @@ class BoxCard extends StatefulWidget {
 }
 
 class _BoxCardState extends State<BoxCard> {
-  final _boxRemovalService = BoxRemovalService();
   BoxRemoval? _activeRemoval;
   bool _loading = true;
 
@@ -239,8 +238,8 @@ class _BoxCardState extends State<BoxCard> {
 
   Future<void> _loadStatus() async {
     try {
-      final removal =
-          await _boxRemovalService.getActiveRemovalForBox(widget.box.id);
+      final removal = await OutStatus.instance
+          .boxRemoval(widget.box.householdId, widget.box.id);
       if (mounted) {
         setState(() {
           _activeRemoval = removal;
@@ -355,13 +354,15 @@ class _ItemCardState extends State<ItemCard> {
       final int out;
       if (locQty != null &&
           (widget.sourceCabinetId != null || widget.sourceBoxId != null)) {
-        out = await _removalService.getQuantityOutAtLocation(
+        out = await OutStatus.instance.itemOut(
+          widget.item.householdId,
           widget.item.id,
           cabinetId: widget.sourceCabinetId,
           boxId: widget.sourceBoxId,
         );
       } else {
-        out = await _removalService.getQuantityOut(widget.item.id);
+        out = await OutStatus.instance
+            .itemOut(widget.item.householdId, widget.item.id);
       }
       final baseQty = locQty ?? widget.item.quantity;
       if (mounted) {
@@ -383,17 +384,12 @@ class _ItemCardState extends State<ItemCard> {
             await _removalService.getActiveRemovalsForItem(widget.item.id);
         if (!mounted || active.isEmpty) return;
 
-        showDialog(
-          context: context,
-          builder: (_) => ReturnDialog(
-            item: widget.item,
-            removals: active,
-            onCompleted: () {
-              _loadAvailable();
-              widget.onRemoved?.call();
-            },
-          ),
-        );
+        final changed = await ReturnSheet.show(context,
+            item: widget.item, removals: active);
+        if (changed && mounted) {
+          _loadAvailable();
+          widget.onRemoved?.call();
+        }
       } catch (_) {}
       return;
     }

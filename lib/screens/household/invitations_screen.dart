@@ -32,7 +32,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? l.failedToAcceptInvitation),
+          content: Text(l.failedToAcceptInvitation),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -51,7 +51,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(provider.error ?? l.failedToDeclineInvitation),
+          content: Text(l.failedToDeclineInvitation),
           behavior: SnackBarBehavior.floating,
         ),
       );

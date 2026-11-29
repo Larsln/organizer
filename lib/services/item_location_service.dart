@@ -156,6 +156,35 @@ class ItemLocationService {
     return (remaining as List).isNotEmpty;
   }
 
+  /// Like [reduceAtLocation], but an emptied place is kept with a stock of
+  /// zero, so the item stays where it belongs. Databases that do not allow
+  /// a stock of zero yet (before migration 023) get the old behaviour.
+  Future<bool> reduceKeepingPlace(String locationId, int amount) async {
+    final data = await _client
+        .from('item_locations')
+        .select('item_id, quantity')
+        .eq('id', locationId)
+        .single();
+    final itemId = data['item_id'] as String;
+    final newQty = (data['quantity'] as num).toInt() - amount;
+    if (newQty > 0) {
+      await updateQuantity(locationId, newQty);
+      return true;
+    }
+    try {
+      await updateQuantity(locationId, 0);
+      return true;
+    } on PostgrestException {
+      await deleteLocation(locationId);
+    }
+    final remaining = await _client
+        .from('item_locations')
+        .select('id')
+        .eq('item_id', itemId)
+        .limit(1);
+    return (remaining as List).isNotEmpty;
+  }
+
   /// Adds [delta] to the primary (first) location of an item.
   Future<void> adjustPrimaryQuantity(String itemId, int delta) async {
     final locations = await getLocations(itemId);
@@ -175,7 +204,12 @@ class ItemLocationService {
     int quantity, {
     String? toCabinetId,
     String? toBoxId,
+
+    /// The place the pieces are taken from; the item's main place if null.
+    ({String? cabinetId, String? boxId})? from,
   }) async {
+    final fromCabinetId = from != null ? from.cabinetId : item.cabinetId;
+    final fromBoxId = from != null ? from.boxId : item.boxId;
     final locations = await getLocations(item.id);
 
     if (locations.isEmpty) {
@@ -184,8 +218,8 @@ class ItemLocationService {
       if (remainder > 0) {
         await addLocation(
           itemId: item.id,
-          cabinetId: item.cabinetId,
-          boxId: item.boxId,
+          cabinetId: fromCabinetId,
+          boxId: fromBoxId,
           quantity: remainder,
         );
       }
@@ -199,8 +233,8 @@ class ItemLocationService {
       // Already split: find source and adjust
       final source = locations
           .where((l) => l.matchesLocation(
-                cabinetId: item.cabinetId,
-                boxId: item.boxId,
+                cabinetId: fromCabinetId,
+                boxId: fromBoxId,
               ))
           .firstOrNull;
 

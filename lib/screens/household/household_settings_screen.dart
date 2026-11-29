@@ -52,7 +52,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
       setState(() => _isEditingName = false);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ?? l.failedToUpdateName),
+        content: Text(l.failedToUpdateName),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();
@@ -91,7 +91,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
       _inviteEmailController.clear();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ?? l.failedToSendInvitation),
+        content: Text(l.failedToSendInvitation),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();
@@ -130,7 +130,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
 
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ?? l.failedToRemoveMember),
+        content: Text(l.failedToRemoveMember),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();
@@ -168,7 +168,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
 
     if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ?? l.failedToRevokeInvitation),
+        content: Text(l.failedToRevokeInvitation),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();
@@ -209,7 +209,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
       context.go('/households');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ?? l.failedToLeaveHousehold),
+        content: Text(l.failedToLeaveHousehold),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();
@@ -249,8 +249,7 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen> {
       context.go('/households');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.error ??
-            AppLocalizations.of(context)!.failedToDeleteHousehold),
+        content: Text(AppLocalizations.of(context)!.failedToDeleteHousehold),
         behavior: SnackBarBehavior.floating,
       ));
       provider.clearError();

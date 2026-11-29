@@ -343,8 +343,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
           } catch (e) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Fotos konnten nicht hochgeladen werden.'),
+                SnackBar(
+                  content: Text(AppLocalizations.of(context)!.photoUploadFailed),
                 ),
               );
             }
@@ -680,7 +680,7 @@ class _PendingPhotoSection extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Foto aufnehmen'),
+              title: Text(AppLocalizations.of(context)!.photoTake),
               onTap: () {
                 Navigator.of(ctx).pop();
                 onPickPhoto(ImageSource.camera);
@@ -688,7 +688,7 @@ class _PendingPhotoSection extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Aus Galerie wählen'),
+              title: Text(AppLocalizations.of(context)!.photoChoose),
               onTap: () {
                 Navigator.of(ctx).pop();
                 onPickPhoto(ImageSource.gallery);
@@ -728,7 +728,7 @@ class _PendingPhotoSection extends StatelessWidget {
                     Icon(Icons.add_a_photo,
                         color: theme.colorScheme.onSurfaceVariant),
                     const SizedBox(height: 4),
-                    Text('Foto hinzufügen',
+                    Text(AppLocalizations.of(context)!.photoAdd,
                         style: theme.textTheme.labelSmall,
                         textAlign: TextAlign.center),
                   ],

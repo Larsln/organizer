@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:organizer/widgets/entity_card.dart';
 import 'package:organizer/main.dart' as app;
 import 'package:organizer/screens/box/box_detail_screen.dart';
 import 'package:organizer/screens/cabinet/cabinet_detail_screen.dart';
@@ -62,6 +63,15 @@ Future<void> _waitFor(
 Future<void> _back(WidgetTester tester) async {
   await tester.tap(find.byType(BackButton).last);
   await _settle(tester);
+}
+
+/// Scrolls [finder] into view, then taps it.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await _waitFor(tester, finder);
+  await tester.ensureVisible(finder.first);
+  await _settle(tester, 400);
+  await tester.tap(finder.first);
+  await _settle(tester, 600);
 }
 
 void main() {
@@ -256,6 +266,65 @@ void main() {
       (await items.searchItems(householdId, 'Akku')).map((i) => i.title),
       ['Akkuschrauber'],
     );
+    await _back(tester);
+    await _waitFor(tester, find.text('Kellerregal'));
+
+    // ── Item page: property, giving away, putting back, moving ───────────
+    await tester.tap(find.text('Kellerregal'));
+    await _waitFor(tester, find.text('Werkzeugkiste'));
+    await tester.tap(find.text('Werkzeugkiste'));
+    await _waitFor(tester, find.text('Akkuschrauber'));
+    // The name also shows in the "out" summary of the start screen.
+    await tester.tap(find.descendant(
+      of: find.byType(ItemCard),
+      matching: find.text('Akkuschrauber'),
+    ));
+    await _waitFor(tester, find.byType(ItemDetailScreen));
+    await _waitFor(tester, find.textContaining('von 3 am Platz'));
+    await shot('13_item_stock');
+
+    // A property: Volumen 250 ml.
+    await _tapVisible(tester, find.text('Hinzufügen'));
+    await _waitFor(tester, find.text('Volumen'));
+    await tester.tap(find.text('Volumen'));
+    await _settle(tester, 400);
+    await tester.enterText(find.byType(TextField).last, '250');
+    await tester.tap(find.text('Speichern'));
+    await _waitFor(tester, find.text('250 ml'));
+
+    // One of the two that are in place is given away: stock 3 → 2.
+    await tester.tap(find.text('Entnehmen'));
+    await _waitFor(tester, find.text('Ist weg'));
+    await tester.tap(find.text('Ist weg'));
+    await _settle(tester, 400);
+    await tester.tap(find.text('Verschenkt'));
+    await _settle(tester, 400);
+    await _tapVisible(tester, find.textContaining('verbuchen'));
+    await _waitFor(tester, find.textContaining('von 2 am Platz'));
+    await tester.scrollUntilVisible(find.text('Verschenkt'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await shot('14_item_history');
+
+    // The one that is out comes back to where it was.
+    await _tapVisible(tester, find.text('Unterwegs'));
+    await _waitFor(tester, find.text('Zurück nach Werkzeugkiste'));
+    await tester.tap(find.text('Zurück nach Werkzeugkiste'));
+    await _waitFor(tester, find.text('zurückgelegt'));
+    expect(find.text('Unterwegs'), findsNothing);
+
+    // Both pieces move to another box.
+    await tester.tap(find.text('Verschieben'));
+    await _waitFor(tester, find.text('Ziel scannen'));
+    await tester.tap(find.text('Weihnachtsdeko'));
+    // The place row shows the name together with the box code.
+    await _waitFor(tester, find.textContaining('Weihnachtsdeko  '));
+    await _settle(tester, 1500);
+    expect(find.textContaining('Werkzeugkiste'), findsNothing);
+    await shot('15_item_moved');
+    expect(tester.takeException(), isNull);
+
+    await _back(tester);
+    await _back(tester);
     await _back(tester);
     await _waitFor(tester, find.text('Kellerregal'));
 

@@ -2345,7 +2345,7 @@ abstract class AppLocalizations {
   /// No description provided for @removalConsequenceLast.
   ///
   /// In en, this message translates to:
-  /// **'These are the last pieces. The item will be deleted afterwards.'**
+  /// **'These are the last pieces. The stock will be 0 afterwards.'**
   String get removalConsequenceLast;
 
   /// No description provided for @removalConfirmBack.
@@ -2473,6 +2473,396 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{names} and {count} more'**
   String homeOutMore(String names, int count);
+
+  /// No description provided for @fieldAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add property'**
+  String get fieldAddTitle;
+
+  /// No description provided for @fieldFor.
+  ///
+  /// In en, this message translates to:
+  /// **'for {name}'**
+  String fieldFor(String name);
+
+  /// No description provided for @fieldNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New property'**
+  String get fieldNew;
+
+  /// No description provided for @fieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the property'**
+  String get fieldName;
+
+  /// No description provided for @fieldKindText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get fieldKindText;
+
+  /// No description provided for @fieldKindNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get fieldKindNumber;
+
+  /// No description provided for @fieldKindDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get fieldKindDate;
+
+  /// No description provided for @fieldKindBoolean.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes/No'**
+  String get fieldKindBoolean;
+
+  /// No description provided for @fieldIsExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an expiry date'**
+  String get fieldIsExpiry;
+
+  /// No description provided for @fieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get fieldValue;
+
+  /// No description provided for @fieldUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get fieldUnit;
+
+  /// No description provided for @fieldPickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose {name}'**
+  String fieldPickDate(String name);
+
+  /// No description provided for @fieldAskForCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for this on every item in “{categories}”'**
+  String fieldAskForCategory(String categories);
+
+  /// No description provided for @fieldRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove property'**
+  String get fieldRemove;
+
+  /// No description provided for @fieldValueMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid value.'**
+  String get fieldValueMissing;
+
+  /// No description provided for @fieldNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a name.'**
+  String get fieldNameMissing;
+
+  /// No description provided for @fieldSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The property could not be saved.'**
+  String get fieldSaveFailed;
+
+  /// No description provided for @fieldPresetExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Best before'**
+  String get fieldPresetExpiry;
+
+  /// No description provided for @fieldPresetVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get fieldPresetVolume;
+
+  /// No description provided for @fieldPresetWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get fieldPresetWeight;
+
+  /// No description provided for @fieldPresetSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial number'**
+  String get fieldPresetSerial;
+
+  /// No description provided for @fieldsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get fieldsTitle;
+
+  /// No description provided for @fieldsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No properties yet. Add a best-before date or a volume, for example.'**
+  String get fieldsEmpty;
+
+  /// No description provided for @fieldYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get fieldYes;
+
+  /// No description provided for @fieldNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get fieldNo;
+
+  /// No description provided for @fieldSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'add'**
+  String get fieldSuggested;
+
+  /// No description provided for @stockInPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'{inPlace} of {total} in place'**
+  String stockInPlace(int inPlace, int total);
+
+  /// No description provided for @stockEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get stockEmpty;
+
+  /// No description provided for @stockRefill.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill'**
+  String get stockRefill;
+
+  /// No description provided for @stockOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Out'**
+  String get stockOut;
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// No description provided for @historyOutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'taken out, comes back'**
+  String get historyOutBack;
+
+  /// No description provided for @historyReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'put back'**
+  String get historyReturned;
+
+  /// No description provided for @historyGone.
+  ///
+  /// In en, this message translates to:
+  /// **'taken out'**
+  String get historyGone;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No movements yet.'**
+  String get historyEmpty;
+
+  /// No description provided for @expiringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon'**
+  String get expiringTitle;
+
+  /// No description provided for @expiresToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get expiresToday;
+
+  /// No description provided for @expiresInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{tomorrow} other{in {days} days}}'**
+  String expiresInDays(int days);
+
+  /// No description provided for @expiredDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{expired yesterday} other{expired {days} days ago}}'**
+  String expiredDays(int days);
+
+  /// No description provided for @outWriteOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Is it still coming back?'**
+  String get outWriteOffHint;
+
+  /// No description provided for @outWriteOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Record as gone'**
+  String get outWriteOff;
+
+  /// No description provided for @outWrittenOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is recorded as gone.'**
+  String outWrittenOff(String name);
+
+  /// No description provided for @contentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get contentsTitle;
+
+  /// No description provided for @contentsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{boxes, plural, =0{} =1{1 box · } other{{boxes} boxes · }}{items, plural, =1{1 item} other{{items} items}}'**
+  String contentsSummary(int boxes, int items);
+
+  /// No description provided for @contentsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in here yet.'**
+  String get contentsEmpty;
+
+  /// No description provided for @contentsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Put something in'**
+  String get contentsAdd;
+
+  /// No description provided for @invitationsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 invitation is waiting for you} other{{count} invitations are waiting for you}}'**
+  String invitationsWaiting(int count);
+
+  /// No description provided for @returnSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put back {name}'**
+  String returnSheetTitle(String name);
+
+  /// No description provided for @returnTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {place}'**
+  String returnTo(String place);
+
+  /// No description provided for @returnElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Put it somewhere else'**
+  String get returnElsewhere;
+
+  /// No description provided for @returnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Put back {count}'**
+  String returnConfirm(int count);
+
+  /// No description provided for @returnFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Putting it back did not work.'**
+  String get returnFailed;
+
+  /// No description provided for @genericError.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Please try again.'**
+  String get genericError;
+
+  /// No description provided for @photoTake.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get photoTake;
+
+  /// No description provided for @photoChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get photoChoose;
+
+  /// No description provided for @photoAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get photoAdd;
+
+  /// No description provided for @photoDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo'**
+  String get photoDeleteTitle;
+
+  /// No description provided for @photoDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you really want to delete this photo?'**
+  String get photoDeleteConfirm;
+
+  /// No description provided for @photoUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be uploaded.'**
+  String get photoUploadFailed;
+
+  /// No description provided for @photoDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be deleted.'**
+  String get photoDeleteFailed;
+
+  /// No description provided for @quickAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put into {place}'**
+  String quickAddTitle(String place);
+
+  /// No description provided for @quickAddDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get quickAddDone;
+
+  /// No description provided for @quickAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the item'**
+  String get quickAddHint;
+
+  /// No description provided for @quickAddMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get quickAddMore;
+
+  /// No description provided for @quickAddItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Add items'**
+  String get quickAddItems;
 }
 
 class _AppLocalizationsDelegate

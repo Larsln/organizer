@@ -8,9 +8,7 @@ import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/category_tag_provider.dart';
 import 'providers/household_provider.dart';
-import 'providers/inventory_provider.dart';
 import 'providers/locale_provider.dart';
-import 'providers/scan_provider.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
@@ -66,8 +64,6 @@ class _OrganizerAppState extends State<OrganizerApp> {
         ChangeNotifierProvider.value(value: _authProvider),
         ChangeNotifierProvider(create: (_) => HouseholdProvider()),
         ChangeNotifierProvider(create: (_) => CategoryTagProvider()),
-        ChangeNotifierProvider(create: (_) => InventoryProvider()),
-        ChangeNotifierProvider(create: (_) => ScanProvider()),
       ],
       child: Consumer<LocaleProvider>(
         builder: (context, localeProvider, _) {

@@ -8,7 +8,7 @@ import '../../models/item_location.dart';
 import '../../models/item_removal.dart';
 import '../../providers/household_provider.dart';
 import '../../services/item_location_service.dart';
-import '../../services/item_service.dart';
+import '../../services/stock_service.dart';
 import '../../services/removal_service.dart';
 
 /// Takes pieces of an item out of their place.
@@ -57,7 +57,6 @@ class RemovalSheet extends StatefulWidget {
 
 class _RemovalSheetState extends State<RemovalSheet> {
   final _removalService = RemovalService();
-  final _itemService = ItemService();
   final _locationService = ItemLocationService();
   final _noteController = TextEditingController();
 
@@ -177,25 +176,14 @@ class _RemovalSheetState extends State<RemovalSheet> {
           reason: note.trim(),
         );
       } else {
-        // Keep a record of what left and why, then lower the stock.
-        await _removalService.permanentRemove(
-          widget.item.id,
-          household.id,
-          _quantity,
-          fromBoxId: fromBoxId,
-          fromCabinetId: fromCabinetId,
-          reason: _reason.encode(note),
+        await StockService().takeForGood(
+          item: widget.item,
+          householdId: household.id,
+          quantity: _quantity,
+          reason: _reason,
+          note: note,
+          location: _source,
         );
-        if (_source != null) {
-          final remaining = await _locationService.reduceAtLocation(
-              _source!.id, _quantity);
-          if (!remaining) await _itemService.deleteItem(widget.item.id);
-        } else if (widget.item.quantity - _quantity <= 0) {
-          await _itemService.deleteItem(widget.item.id);
-        } else {
-          await _locationService.adjustPrimaryQuantity(
-              widget.item.id, -_quantity);
-        }
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {

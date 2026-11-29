@@ -47,3 +47,4 @@ app.*.map.json
 # Supabase
 supabase/.env
 supabase/volumes/db/data/
+supabase/backups/

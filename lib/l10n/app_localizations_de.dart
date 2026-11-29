@@ -1265,7 +1265,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get removalConsequenceLast =>
-      'Das sind die letzten Stücke. Der Gegenstand wird danach gelöscht.';
+      'Das sind die letzten Stücke. Der Bestand ist danach 0.';
 
   @override
   String removalConfirmBack(int count) {
@@ -1365,4 +1365,259 @@ class AppLocalizationsDe extends AppLocalizations {
   String homeOutMore(String names, int count) {
     return '$names und $count weitere';
   }
+
+  @override
+  String get fieldAddTitle => 'Eigenschaft hinzufügen';
+
+  @override
+  String fieldFor(String name) {
+    return 'für $name';
+  }
+
+  @override
+  String get fieldNew => 'Neue Eigenschaft';
+
+  @override
+  String get fieldName => 'Name der Eigenschaft';
+
+  @override
+  String get fieldKindText => 'Text';
+
+  @override
+  String get fieldKindNumber => 'Zahl';
+
+  @override
+  String get fieldKindDate => 'Datum';
+
+  @override
+  String get fieldKindBoolean => 'Ja/Nein';
+
+  @override
+  String get fieldIsExpiry => 'Das ist ein Haltbarkeitsdatum';
+
+  @override
+  String get fieldValue => 'Wert';
+
+  @override
+  String get fieldUnit => 'Einheit';
+
+  @override
+  String fieldPickDate(String name) {
+    return '$name wählen';
+  }
+
+  @override
+  String fieldAskForCategory(String categories) {
+    return 'Bei allen Gegenständen in „$categories“ abfragen';
+  }
+
+  @override
+  String get fieldRemove => 'Eigenschaft entfernen';
+
+  @override
+  String get fieldValueMissing => 'Bitte einen gültigen Wert eingeben.';
+
+  @override
+  String get fieldNameMissing => 'Bitte einen Namen eingeben.';
+
+  @override
+  String get fieldSaveFailed =>
+      'Die Eigenschaft konnte nicht gespeichert werden.';
+
+  @override
+  String get fieldPresetExpiry => 'Haltbar bis';
+
+  @override
+  String get fieldPresetVolume => 'Volumen';
+
+  @override
+  String get fieldPresetWeight => 'Gewicht';
+
+  @override
+  String get fieldPresetSerial => 'Seriennummer';
+
+  @override
+  String get fieldsTitle => 'Eigenschaften';
+
+  @override
+  String get fieldsEmpty =>
+      'Noch keine Eigenschaften. Füge z. B. Haltbarkeit oder Volumen hinzu.';
+
+  @override
+  String get fieldYes => 'Ja';
+
+  @override
+  String get fieldNo => 'Nein';
+
+  @override
+  String get fieldSuggested => 'hinzufügen';
+
+  @override
+  String stockInPlace(int inPlace, int total) {
+    return '$inPlace von $total am Platz';
+  }
+
+  @override
+  String get stockEmpty => 'Aufgebraucht';
+
+  @override
+  String get stockRefill => 'Auffüllen';
+
+  @override
+  String get stockOut => 'Unterwegs';
+
+  @override
+  String get historyTitle => 'Verlauf';
+
+  @override
+  String get historyOutBack => 'entnommen, kommt zurück';
+
+  @override
+  String get historyReturned => 'zurückgelegt';
+
+  @override
+  String get historyGone => 'entnommen';
+
+  @override
+  String get historyEmpty => 'Noch keine Bewegungen.';
+
+  @override
+  String get expiringTitle => 'Läuft bald ab';
+
+  @override
+  String get expiresToday => 'heute';
+
+  @override
+  String expiresInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'in $days Tagen',
+      one: 'morgen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String expiredDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'seit $days Tagen abgelaufen',
+      one: 'seit gestern abgelaufen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outWriteOffHint => 'Kommt es noch zurück?';
+
+  @override
+  String get outWriteOff => 'Als weg verbuchen';
+
+  @override
+  String outWrittenOff(String name) {
+    return '$name ist als weg verbucht.';
+  }
+
+  @override
+  String get contentsTitle => 'Inhalt';
+
+  @override
+  String contentsSummary(int boxes, int items) {
+    String _temp0 = intl.Intl.pluralLogic(
+      boxes,
+      locale: localeName,
+      other: '$boxes Kisten · ',
+      one: '1 Kiste · ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      items,
+      locale: localeName,
+      other: '$items Gegenstände',
+      one: '1 Gegenstand',
+    );
+    return '$_temp0$_temp1';
+  }
+
+  @override
+  String get contentsEmpty => 'Hier liegt noch nichts.';
+
+  @override
+  String get contentsAdd => 'Etwas hineinlegen';
+
+  @override
+  String invitationsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einladungen warten auf dich',
+      one: '1 Einladung wartet auf dich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String returnSheetTitle(String name) {
+    return '$name zurücklegen';
+  }
+
+  @override
+  String returnTo(String place) {
+    return 'Zurück nach $place';
+  }
+
+  @override
+  String get returnElsewhere => 'Woanders hinlegen';
+
+  @override
+  String returnConfirm(int count) {
+    return '$count zurücklegen';
+  }
+
+  @override
+  String get returnFailed => 'Zurücklegen hat nicht geklappt.';
+
+  @override
+  String get genericError =>
+      'Das hat nicht geklappt. Bitte versuche es noch einmal.';
+
+  @override
+  String get photoTake => 'Foto aufnehmen';
+
+  @override
+  String get photoChoose => 'Aus Galerie wählen';
+
+  @override
+  String get photoAdd => 'Foto hinzufügen';
+
+  @override
+  String get photoDeleteTitle => 'Foto löschen';
+
+  @override
+  String get photoDeleteConfirm => 'Soll dieses Foto wirklich gelöscht werden?';
+
+  @override
+  String get photoUploadFailed => 'Das Foto konnte nicht hochgeladen werden.';
+
+  @override
+  String get photoDeleteFailed => 'Das Foto konnte nicht gelöscht werden.';
+
+  @override
+  String quickAddTitle(String place) {
+    return 'In $place legen';
+  }
+
+  @override
+  String get quickAddDone => 'Fertig';
+
+  @override
+  String get quickAddHint => 'Name des Gegenstands';
+
+  @override
+  String get quickAddMore => 'Mehr Angaben';
+
+  @override
+  String get quickAddItems => 'Gegenstände hinzufügen';
 }

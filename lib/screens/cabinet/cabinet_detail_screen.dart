@@ -12,10 +12,11 @@ import '../../services/box_service.dart';
 import '../../services/item_location_service.dart';
 import '../../services/item_service.dart';
 import '../../widgets/entity_card.dart';
-import '../../widgets/expandable_fab.dart';
 import '../../widgets/qr_code_widget.dart';
 import '../../widgets/qr_print_page.dart';
 import '../../widgets/entity_actions.dart';
+import '../../widgets/item_sections.dart';
+import '../../widgets/quick_add_sheet.dart';
 import '../../widgets/brother_print_sheet.dart';
 import '../../services/brother_print_service.dart';
 import 'package:organizer/l10n/app_localizations.dart';
@@ -308,6 +309,54 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
     }
   }
 
+  /// Items are added in a row with the quick dialog; boxes and items that
+  /// need more than a name go through their form.
+  void _showAddMenu() {
+    final l = AppLocalizations.of(context)!;
+    final household =
+        Provider.of<HouseholdProvider>(context, listen: false).currentHousehold;
+    if (household == null) return;
+
+    Future<void> openForm(String route) async {
+      await context.push(route);
+      if (mounted) _loadData();
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.sell_outlined),
+              title: Text(l.quickAddItems),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                final added = await QuickAddSheet.show(
+                  context,
+                  householdId: household.id,
+                  placeName: _cabinet?.title ?? '',
+                  cabinetId: widget.cabinetId,
+                  onMoreDetails: () => openForm('/items/create?cabinetId=${widget.cabinetId}'),
+                );
+                if (added && mounted) _loadData();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(l.createBox),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                openForm('/boxes/create?cabinetId=${widget.cabinetId}');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -362,25 +411,6 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
         ],
       ),
       body: _buildBody(),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _cabinet != null
-          ? ExpandableFab(
-              actions: [
-                ExpandableFabAction(
-                  icon: Icons.inventory_2,
-                  label: l.addBox,
-                  color: OrganizerColors.of(context).box,
-                  onPressed: () => context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
-                ),
-                ExpandableFabAction(
-                  icon: Icons.label_outline,
-                  label: l.addItem,
-                  color: OrganizerColors.of(context).item,
-                  onPressed: () => context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData()),
-                ),
-              ],
-            )
-          : null,
     );
   }
 
@@ -477,98 +507,59 @@ class _CabinetDetailScreenState extends State<CabinetDetailScreen> {
             ),
           ),
 
-          // Boxes section
           const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l.boxesCount(_boxes.length),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  context.push('/boxes/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
-                },
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l.add),
-              ),
-            ],
+          SectionHeader(
+            title: l.contentsTitle,
+            action: l.contentsAdd,
+            onAction: _showAddMenu,
           ),
-          const SizedBox(height: 8),
-          if (_boxes.isEmpty)
+          if (_boxes.isEmpty && _items.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
               child: Text(
-                l.noBoxesInCabinet,
-                textAlign: TextAlign.center,
+                l.contentsEmpty,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant),
               ),
             )
           else
-            ...List.generate(_boxes.length, (index) {
-              final box = _boxes[index];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: BoxCard(
-                  box: box,
-                  onTap: () async {
-                    await context.push('/boxes/${box.id}');
-                    _loadData();
-                  },
-                  onLongPress: () => _showBoxCardMenu(box),
-                ),
-              );
-            }),
-
-          // Items section
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l.itemsCount(_items.length),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  context.push('/items/create?cabinetId=${widget.cabinetId}').then((_) => _loadData());
-                },
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l.add),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_items.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
               child: Text(
-                l.noLooseItemsInCabinet,
-                textAlign: TextAlign.center,
+                l.contentsSummary(_boxes.length, _items.length),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant),
               ),
-            )
-          else
-            ...List.generate(_items.length, (index) {
-              final item = _items[index];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ItemCard(
-                  item: item,
-                  sourceCabinetId: widget.cabinetId,
-                  onTap: () async {
-                    await context.push('/items/${item.id}');
-                    _loadData();
-                  },
-                  onLongPress: () =>
-                      showItemActions(context, item, onChanged: _loadData),
-                  onRemoved: _loadData,
-                ),
-              );
-            }),
+            ),
+          // Boxes first, then items: one list for everything that is inside.
+          for (final box in _boxes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: BoxCard(
+                box: box,
+                onTap: () async {
+                  await context.push('/boxes/${box.id}');
+                  _loadData();
+                },
+                onLongPress: () => _showBoxCardMenu(box),
+                onChanged: _loadData,
+              ),
+            ),
+          for (final item in _items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ItemCard(
+                item: item,
+                sourceCabinetId: widget.cabinetId,
+                onTap: () async {
+                  await context.push('/items/${item.id}');
+                  _loadData();
+                },
+                onLongPress: () =>
+                    showItemActions(context, item, onChanged: _loadData),
+                onRemoved: _loadData,
+              ),
+            ),
         ],
       ),
     );

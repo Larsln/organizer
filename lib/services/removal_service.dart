@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import 'out_status.dart';
 
 class RemovalService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -54,6 +55,7 @@ class RemovalService {
     String? fromCabinetId,
     String? reason,
   }) async {
+    OutStatus.instance.invalidate();
     // 1. Insert removal record
     final data = await _client
         .from('item_removals')
@@ -88,6 +90,7 @@ class RemovalService {
   /// Records a return of [quantity] items against a removal.
   /// Creates a new row in item_returns.
   Future<void> returnItem(String removalId, int quantity) async {
+    OutStatus.instance.invalidate();
     await _client.from('item_returns').insert({
       'removal_id': removalId,
       'quantity_returned': quantity,

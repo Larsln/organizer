@@ -9,7 +9,7 @@ import '../../services/item_service.dart';
 import '../../services/removal_service.dart';
 import '../../theme/app_theme.dart';
 import 'box_return_dialog.dart';
-import 'return_dialog.dart';
+import 'return_sheet.dart';
 
 /// Everything that is currently not where it belongs.
 ///
@@ -38,6 +38,9 @@ class _OutEntry {
   final String? place;
   final VoidCallback onReturn;
 
+  /// Books the pieces as gone; offered once they have been out for long.
+  final VoidCallback? onWriteOff;
+
   const _OutEntry({
     required this.isBox,
     required this.title,
@@ -47,6 +50,7 @@ class _OutEntry {
     this.total,
     this.place,
     required this.onReturn,
+    this.onWriteOff,
   });
 }
 
@@ -79,8 +83,9 @@ class _OutTabState extends State<OutTab> {
       ]);
       final removals = results[0] as List<ItemRemoval>;
       final boxRemovals = results[1] as List<BoxRemoval>;
-      final totals = await _itemService
-          .getQuantities(removals.map((r) => r.itemId).toSet().toList());
+      final totals = await _itemService.getQuantities(
+        removals.map((r) => r.itemId).toSet().toList(),
+      );
 
       // One row per item and source place.
       final groups = <String, List<ItemRemoval>>{};
@@ -102,6 +107,7 @@ class _OutTabState extends State<OutTab> {
             total: totals[group.first.itemId],
             place: group.first.fromBoxTitle ?? group.first.fromCabinetTitle,
             onReturn: () => _returnItem(group),
+            onWriteOff: () => _returnItem(group, writeOff: true),
           ),
         for (final removal in boxRemovals)
           _OutEntry(
@@ -129,20 +135,22 @@ class _OutTabState extends State<OutTab> {
     }
   }
 
-  Future<void> _returnItem(List<ItemRemoval> group) async {
+  Future<void> _returnItem(
+    List<ItemRemoval> group, {
+    bool writeOff = false,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     final l = AppLocalizations.of(context)!;
     try {
       final item = await _itemService.getItem(group.first.itemId);
       if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => ReturnDialog(
-          item: item,
-          removals: group,
-          onCompleted: _load,
-        ),
+      final changed = await ReturnSheet.show(
+        context,
+        item: item,
+        removals: group,
+        startWithWriteOff: writeOff,
       );
+      if (changed && mounted) _load();
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l.failedToLoadRemovals)));
     }
@@ -172,11 +180,11 @@ class _OutTabState extends State<OutTab> {
   }
 
   String _ageLabel(AppLocalizations l, _Age age) => switch (age) {
-        _Age.today => l.outGroupToday,
-        _Age.week => l.outGroupWeek,
-        _Age.month => l.outGroupMonth,
-        _Age.older => l.outGroupOlder,
-      };
+    _Age.today => l.outGroupToday,
+    _Age.week => l.outGroupWeek,
+    _Age.month => l.outGroupMonth,
+    _Age.older => l.outGroupOlder,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -205,8 +213,11 @@ class _OutTabState extends State<OutTab> {
           padding: const EdgeInsets.all(32),
           children: [
             const SizedBox(height: 96),
-            Icon(Icons.check_circle_outline,
-                size: 56, color: OrganizerColors.of(context).inPlace),
+            Icon(
+              Icons.check_circle_outline,
+              size: 56,
+              color: OrganizerColors.of(context).inPlace,
+            ),
             const SizedBox(height: 16),
             Text(
               l.outEmpty,
@@ -227,8 +238,9 @@ class _OutTabState extends State<OutTab> {
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
             child: Text(
               l.outSummary(_entries.length),
-              style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           for (final age in _Age.values)
@@ -237,8 +249,9 @@ class _OutTabState extends State<OutTab> {
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
                 child: Text(
                   _ageLabel(l, age),
-                  style: theme.textTheme.labelLarge
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               Card(
@@ -246,9 +259,10 @@ class _OutTabState extends State<OutTab> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    for (final (index, entry) in _entries
-                        .where((e) => _age(e.since) == age)
-                        .indexed) ...[
+                    for (final (index, entry)
+                        in _entries
+                            .where((e) => _age(e.since) == age)
+                            .indexed) ...[
                       if (index > 0) const Divider(height: 1, indent: 52),
                       _OutRow(entry: entry, days: _daysOut(entry.since)),
                     ],
@@ -288,51 +302,80 @@ class _OutRow extends StatelessWidget {
         ? since
         : '${l.outBelongsTo(entry.place!)} · $since';
 
+    final askWriteOff = days > 30 && entry.onWriteOff != null;
+
     return InkWell(
       onTap: () => context.push(entry.route),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(
+        child: Column(
           children: [
-            Icon(
-              entry.isBox ? Icons.inventory_2_outlined : Icons.sell_outlined,
-              size: 22,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
+            Row(
+              children: [
+                Icon(
+                  entry.isBox
+                      ? Icons.inventory_2_outlined
+                      : Icons.sell_outlined,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        amount,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.out,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    amount,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.out,
-                      fontWeight: FontWeight.w600,
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: entry.onReturn,
+                  child: Text(l.outPutBack),
+                ),
+              ],
+            ),
+            if (askWriteOff)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l.outWriteOffHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
-                  ),
-                  Text(
-                    detail,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: entry.onWriteOff,
+                      child: Text(l.outWriteOff),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(
-              onPressed: entry.onReturn,
-              child: Text(l.outPutBack),
-            ),
           ],
         ),
       ),
