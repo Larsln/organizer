@@ -662,11 +662,12 @@ class _PhotoHeaderState extends State<_PhotoHeader> {
         for (final path in paths)
           if (signed[path] != null) signed[path]!,
       ];
-      if (mounted)
+      if (mounted) {
         setState(() {
           _urls = urls;
           _loaded = true;
         });
+      }
     } catch (_) {
       if (mounted) setState(() => _loaded = true);
     }
@@ -711,7 +712,7 @@ class _PhotoHeaderState extends State<_PhotoHeader> {
             itemBuilder: (_, i) => Image.network(
               _urls[i],
               fit: BoxFit.cover,
-              errorBuilder: (_, __, e) => Container(
+              errorBuilder: (_, _, e) => Container(
                 color: widget.accentColor.withAlpha(25),
                 child: const Icon(Icons.broken_image, size: 48),
               ),
