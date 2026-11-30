@@ -1,0 +1,37 @@
+services:
+    app:
+        build:
+            context: .
+            target: dev
+        # The phone in the home network talks to this server; it comes back
+        # after a restart of the machine.
+        restart: unless-stopped
+        volumes:
+            - .:/app
+        environment:
+            SERVER_NAME: ":80"
+        ports:
+            # 8000 is Dinnertime, 8100 the Supabase this backend replaces.
+            - "8300:80"
+        depends_on:
+            db:
+                condition: service_healthy
+
+    db:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: organizer
+            POSTGRES_USER: organizer
+            POSTGRES_PASSWORD: organizer
+        volumes:
+            - db-data:/var/lib/postgresql/data
+            - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U organizer"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    db-data:

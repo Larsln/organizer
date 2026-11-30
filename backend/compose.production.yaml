@@ -1,0 +1,41 @@
+services:
+    app:
+        build:
+            context: .
+            target: production
+        image: organizer-backend:latest
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            MIGRATE_ON_START: "true"
+            CADDY_GLOBAL_OPTIONS: |
+                servers {
+                    trusted_proxies static private_ranges
+                }
+        volumes:
+            # Photos of items.
+            - storage:/app/storage/app
+        ports:
+            - "8300:80"
+        depends_on:
+            db:
+                condition: service_healthy
+
+    db:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_DATABASE}
+            POSTGRES_USER: ${DB_USERNAME}
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+        volumes:
+            - db-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    storage:
+    db-data:

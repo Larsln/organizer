@@ -4,7 +4,17 @@ Haushaltsinventar als Flutter-App: Schränke, Kisten und Gegenstände mit
 alphanumerischen Codes und QR-Etiketten, Entnahmen und Rückgaben, geteilte
 Haushalte. Backend ist ein selbst gehostetes Supabase.
 
-## Backend
+## Zwei Stände nebeneinander
+
+- **Flutter-App** (dieser Ordner) mit **Supabase** als Backend: der bisherige
+  Stand, unten beschrieben.
+- **Native iOS-App** in [`native/`](native/README.md) mit dem
+  **Laravel-Backend** in [`backend/`](backend/README.md): der neue Stand. Das
+  Backend ist wie das von Dinnertime gebaut (Laravel, PostgreSQL, JSON-API
+  mit Token pro Gerät) und läuft lokal auf Port 8300. Die Daten aus Supabase
+  lassen sich mit einem Befehl übernehmen, siehe dort.
+
+## Backend der Flutter-App
 
 Die App erwartet ein Supabase unter der in `lib/main.dart` hinterlegten
 Standardadresse (lokaler Server im Heimnetz, Port 8100). Für ein anderes
