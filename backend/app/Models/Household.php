@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A household: the people who share one inventory.
@@ -91,6 +93,61 @@ class Household extends Model implements BelongsToHousehold
         $this->last_number = $locked->last_number;
 
         return $locked->last_number;
+    }
+
+    /**
+     * Sets numbers aside for a person, so their device can number new things
+     * while it has no connection. Nobody else gets these numbers.
+     *
+     * @return array{first: int, last: int}
+     */
+    public function reserveNumbers(User $user, int $count): array
+    {
+        return DB::transaction(function () use ($user, $count) {
+            $locked = self::query()->lockForUpdate()->findOrFail($this->id);
+            $first = $locked->last_number + 1;
+            $last = $locked->last_number + $count;
+            $locked->update(['last_number' => $last]);
+            $this->last_number = $last;
+            DB::table('number_reservations')->insert([
+                'household_id' => $this->id, 'user_id' => $user->id, 'first' => $first, 'last' => $last,
+            ]);
+
+            return ['first' => $first, 'last' => $last];
+        });
+    }
+
+    /**
+     * The number of a new cabinet, box or item: the next one, or the one a
+     * device chose from the numbers its person reserved. Call it inside a
+     * transaction.
+     *
+     * @throws ValidationException when the chosen number was not reserved or is in use
+     */
+    public function numberFor(User $user, ?int $chosen): int
+    {
+        if ($chosen === null) {
+            return $this->nextNumber();
+        }
+
+        // Locked, so the same reserved number is not given to two things at once.
+        self::query()->lockForUpdate()->findOrFail($this->id);
+        $reserved = DB::table('number_reservations')
+            ->where('household_id', $this->id)
+            ->where('user_id', $user->id)
+            ->where('first', '<=', $chosen)
+            ->where('last', '>=', $chosen)
+            ->exists();
+        if (! $reserved) {
+            throw ValidationException::withMessages(['number' => __('households.number_not_reserved')]);
+        }
+        foreach ([$this->cabinets(), $this->boxes(), $this->items()] as $things) {
+            if ($things->where('number', $chosen)->exists()) {
+                throw ValidationException::withMessages(['number' => __('households.number_taken')]);
+            }
+        }
+
+        return $chosen;
     }
 
     public function roleOf(User $user): ?string

@@ -74,6 +74,13 @@ struct HouseholdListView: View {
         }
         .confirmationDialog("Wirklich abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Abmelden", role: .destructive) { Task { await session.signOut() } }
+        } message: {
+            // Signing out removes the device's copy, and with it what the server has not seen.
+            if session.sync.pending == 1 {
+                Text("1 Änderung hat den Server noch nicht erreicht und geht beim Abmelden verloren.")
+            } else if session.sync.pending > 1 {
+                Text("\(session.sync.pending) Änderungen haben den Server noch nicht erreicht und gehen beim Abmelden verloren.")
+            }
         }
         .failureAlert($failure)
     }

@@ -2,24 +2,31 @@ import Foundation
 
 /// Taking things out, putting them back, and booking them as gone.
 enum StockAPI {
+    private static var store: LocalStore { .shared }
+
     // MARK: What is out
 
     static func activeRemovals(item id: String) async throws -> [ActiveRemoval] {
-        try await Backend.get("items/\(id)/removals")
+        try await store.read { $0.removals(of: id) }
     }
 
     static func history(item id: String) async throws -> [HistoryEntry] {
-        try await Backend.get("items/\(id)/history")
+        try await store.history(of: id)
     }
 
     // MARK: Items
 
     /// Takes pieces out that are expected back; the stock stays.
     static func takeOut(item: Item, quantity: Int, from place: Place, note: String) async throws {
+        // The device names the removal, so the pieces can be put back before the server knows it.
+        let removal = UUID().uuidString.lowercased()
         var body = place.row
+        body["id"] = .string(removal)
         body["quantity"] = .integer(quantity)
         body["note"] = .string(note)
-        try await Backend.run("POST", "items/\(item.id)/take-out", body)
+        try await store.write(PendingChange("POST", "items/\(item.id)/take-out", body), about: .text(item.title)) {
+            try $0.takeOut(item: item.id, quantity: quantity, from: place, removal: removal, note: note)
+        }
     }
 
     /// Books pieces as gone for good: records why and lowers the stock at their place.
@@ -29,20 +36,30 @@ enum StockAPI {
         item: Item, quantity: Int, at location: ItemLocation?, reason: RemovalReason, note: String,
         hideWhenEmpty: Bool? = nil
     ) async throws {
-        var body: Row = [
-            "quantity": .integer(quantity), "location_id": .optional(location?.id),
-            "reason": .string(reason.rawValue), "note": .string(note),
-        ]
+        // Named by its place, not by the id of the location: the device and the server know the
+        // same places, but not always under the same ids.
+        let place = location.map { Place(cabinetId: $0.cabinetId, boxId: $0.boxId) } ?? .loose
+        var body = place.row
+        body["quantity"] = .integer(quantity)
+        body["reason"] = .string(reason.rawValue)
+        body["note"] = .string(note)
         if let hideWhenEmpty { body["hide_when_empty"] = .bool(hideWhenEmpty) }
-        try await Backend.run("POST", "items/\(item.id)/take-out", body)
+        try await store.write(PendingChange("POST", "items/\(item.id)/take-out", body), about: .text(item.title)) {
+            try $0.takeOut(
+                item: item.id, quantity: quantity, from: place, removal: "", reason: reason, note: note,
+                hideWhenEmpty: hideWhenEmpty)
+        }
     }
 
     /// Puts pieces back, oldest removal first: where they were taken from, or at `place`.
     static func putBack(_ removals: [ActiveRemoval], quantity: Int, to place: Place? = nil) async throws {
         guard let item = removals.first?.itemId else { return }
-        var body: Row = ["quantity": .integer(quantity), "removal_ids": .strings(removals.map(\.id))]
+        let ids = removals.map(\.id)
+        var body: Row = ["quantity": .integer(quantity), "removal_ids": .strings(ids)]
         if let place { body["to"] = .object(place.row) }
-        try await Backend.run("POST", "items/\(item)/put-back", body)
+        try await store.write(PendingChange("POST", "items/\(item)/put-back", body), about: .item(item)) {
+            try $0.putBack(item: item, quantity: quantity, removals: ids, to: place)
+        }
     }
 
     /// Pieces that were taken out and will not come back: closes their removals and books them
@@ -50,20 +67,28 @@ enum StockAPI {
     static func writeOff(
         item: Item, removals: [ActiveRemoval], quantity: Int, reason: RemovalReason, note: String
     ) async throws {
-        try await Backend.run("POST", "items/\(item.id)/put-back", [
-            "quantity": .integer(quantity), "removal_ids": .strings(removals.map(\.id)),
-            "reason": .string(reason.rawValue), "note": .string(note),
-        ])
+        let ids = removals.map(\.id)
+        try await store.write(
+            PendingChange("POST", "items/\(item.id)/put-back", [
+                "quantity": .integer(quantity), "removal_ids": .strings(ids),
+                "reason": .string(reason.rawValue), "note": .string(note),
+            ]),
+            about: .text(item.title)
+        ) { try $0.putBack(item: item.id, quantity: quantity, removals: ids, writeOff: reason, note: note) }
     }
 
     // MARK: Boxes
 
     static func takeOut(box: Box, note: String) async throws {
-        try await Backend.run("POST", "boxes/\(box.id)/take-out", ["note": .string(note)])
+        try await store.write(PendingChange("POST", "boxes/\(box.id)/take-out", ["note": .string(note)]), about: .text(box.title)) {
+            try $0.takeOut(box: box.id)
+        }
     }
 
     static func putBack(box removal: BoxRemoval) async throws {
-        try await Backend.run("POST", "boxes/\(removal.boxId)/put-back")
+        try await store.write(PendingChange("POST", "boxes/\(removal.boxId)/put-back"), about: .box(removal.boxId)) {
+            try $0.putBack(box: removal.boxId)
+        }
     }
 }
 
@@ -94,7 +119,7 @@ struct OutSnapshot: Decodable, Sendable {
     }
 
     static func load(household: String) async throws -> OutSnapshot {
-        try await Backend.getPlain("households/\(household)/out")
+        try await LocalStore.shared.read { $0.out }
     }
 
     /// Pieces of an item that are out. With a place given, only those taken from that place.

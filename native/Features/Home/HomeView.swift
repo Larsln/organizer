@@ -28,6 +28,7 @@ struct HomeView: View {
     @State private var isQuickAdding = false
     @State private var form: PlaceForm.Mode?
     @State private var stockSheet: StockSheet?
+    @State private var showsSyncProblems = false
 
     private var searchActive: Bool { isSearchPresented || !query.isEmpty }
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
@@ -56,9 +57,14 @@ struct HomeView: View {
         .paperBackground()
         .overlay { placeholder }
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { await load() }
+        .refreshable {
+            await session.refresh()
+            await load()
+        }
+        // The name still is the title of the screen, for the way back and for VoiceOver; what
+        // shows is the button with the name at the leading edge of the bar.
         .navigationTitle(session.household?.name ?? "")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, isPresented: $isSearchPresented, prompt: "Suchen")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
@@ -79,11 +85,36 @@ struct HomeView: View {
             QuickAddSheet { Task { await load() } }
         }
         .sheet(item: $form) { PlaceForm(mode: $0) { Task { await load() } } }
+        .alert("Nicht übernommen", isPresented: $showsSyncProblems) {
+            Button("OK", role: .cancel) { session.clearSyncProblems() }
+        } message: {
+            Text(session.sync.problems.joined(separator: "\n"))
+        }
     }
 
     // MARK: Overview
 
     @ViewBuilder private var overviewRows: some View {
+        if SyncNotice.isNeeded(session.sync) || !session.sync.problems.isEmpty {
+            Section {
+                if SyncNotice.isNeeded(session.sync) {
+                    SyncNotice(status: session.sync)
+                }
+                if !session.sync.problems.isEmpty {
+                    // What was changed offline and did not fit what the server had by then.
+                    Button { showsSyncProblems = true } label: {
+                        notice(symbol: "exclamationmark.triangle", color: .danger,
+                               title: session.sync.problems.count == 1
+                                   ? String(localized: "1 Änderung wurde nicht übernommen")
+                                   : String(localized: "\(session.sync.problems.count) Änderungen wurden nicht übernommen"),
+                               subtitle: String(localized: "Tippen, um zu sehen, welche"))
+                    }
+                    .accessibilityIdentifier("sync-problems")
+                }
+            }
+            .surfaceRows()
+        }
+
         if invitations > 0 || !outTitles.isEmpty {
             Section {
                 if invitations > 0 {
@@ -288,6 +319,9 @@ struct HomeView: View {
     // MARK: Bars
 
     @ToolbarContentBuilder private var bars: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { householdTitle }
+            .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         ToolbarItem(placement: .topBarTrailing) { householdMenu }
 
         ToolbarItem(placement: .bottomBar) {
@@ -305,6 +339,36 @@ struct HomeView: View {
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("home-scan")
         }
+    }
+
+    /// The name of the open household, in line with the buttons of the bar. A tap on it switches
+    /// to another household.
+    private var householdTitle: some View {
+        Menu {
+            Picker("Haushalt", selection: Binding(
+                get: { session.household?.id ?? "" },
+                set: { id in
+                    guard let household = session.households.first(where: { $0.id == id }) else { return }
+                    Task { await session.open(household) }
+                }
+            )) {
+                ForEach(session.households) { household in
+                    Text(household.name).tag(household.id)
+                }
+            }
+            .pickerStyle(.inline)
+            Section {
+                Button("Haushalte verwalten", systemImage: "house") { navigator.open(.households) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(session.household?.name ?? "")
+                    .brandFont(size: 28, relativeTo: .title).foregroundStyle(.ink).lineLimit(1)
+                Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(.inkMuted)
+            }
+            .padding(.leading, 4)
+        }
+        .accessibilityIdentifier("home-title")
     }
 
     /// The other households one tap away, and what is rarely needed.
@@ -327,8 +391,6 @@ struct HomeView: View {
             Section {
                 Button("Haushaltseinstellungen", systemImage: "person.2") { navigator.open(.householdSettings) }
                     .accessibilityIdentifier("menu-household-settings")
-                Button("Haushalte verwalten", systemImage: "house") { navigator.open(.households) }
-                    .accessibilityIdentifier("menu-switch-household")
             }
         } label: {
             Label("Haushalt", systemImage: "house")
@@ -354,7 +416,10 @@ struct HomeView: View {
         isLoading = false
         // Extras: the page works without them.
         expiring = (try? await FieldsAPI.expiring(household: household.id)) ?? []
-        invitations = ((try? await HouseholdAPI.myInvitations()) ?? []).count
+        // The one thing here that asks the server; not worth waiting for while it is out of reach.
+        if session.sync.isOnline {
+            invitations = ((try? await HouseholdAPI.myInvitations()) ?? []).count
+        }
     }
 }
 
@@ -457,7 +522,10 @@ struct OutListView: View {
         .navigationSubtitle(entries.isEmpty ? "" : entries.count == 1
             ? String(localized: "1 Sache fehlt gerade an ihrem Platz.")
             : String(localized: "\(entries.count) Dinge fehlen gerade an ihrem Platz."))
-        .refreshable { await load() }
+        .refreshable {
+            await session.refresh()
+            await load()
+        }
         .task(id: session.revision) { await load() }
         .stockSheets($stockSheet, session: session) { Task { await load() } }
         .failureAlert($failure)

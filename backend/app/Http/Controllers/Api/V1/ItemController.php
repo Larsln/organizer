@@ -111,9 +111,15 @@ class ItemController extends Controller
             'categories.*' => ['string', 'max:100'],
         ]);
         $place = $this->place($request, $household);
+        $chosen = $this->chosen($request, 'items', numbered: true);
 
-        $item = DB::transaction(function () use ($household, $data, $place, $stock) {
-            $item = $stock->createItem($household, $data, $data['quantity'] ?? 1, $place);
+        $item = DB::transaction(function () use ($request, $household, $data, $place, $stock, $chosen) {
+            $item = $stock->createItem(
+                $household,
+                [...$data, ...$chosen, 'number' => $household->numberFor($request->user(), $chosen['number'] ?? null)],
+                $data['quantity'] ?? 1,
+                $place,
+            );
             $this->syncCategories($item, $data['categories'] ?? []);
 
             return $item;

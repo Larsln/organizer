@@ -200,7 +200,10 @@ struct CabinetView: View {
                 .listStyle(.insetGrouped)
                 .listSectionSpacing(.compact)
                 .paperBackground()
-                .refreshable { await load() }
+                .refreshable {
+                    await session.refresh()
+                    await load()
+                }
             } else if loadFailed {
                 ContentUnavailableView("Der Schrank konnte nicht geladen werden", systemImage: "exclamationmark.triangle")
             } else {
@@ -358,7 +361,10 @@ struct BoxView: View {
                 .listStyle(.insetGrouped)
                 .listSectionSpacing(.compact)
                 .paperBackground()
-                .refreshable { await load() }
+                .refreshable {
+                    await session.refresh()
+                    await load()
+                }
             } else if loadFailed {
                 ContentUnavailableView("Die Kiste konnte nicht geladen werden", systemImage: "exclamationmark.triangle")
             } else {
@@ -503,7 +509,10 @@ extension LabelContent: Identifiable {
     var id: String { data }
 }
 
-/// Creates or changes a cabinet or a box: a name, and what else is worth knowing.
+/// Creates or changes a cabinet or a box.
+///
+/// The same kind of sheet as the one for items: the name is all that has to be typed, the rest
+/// sits below it and the sheet is only as tall as that takes.
 struct PlaceForm: View {
     enum Mode: Identifiable {
         case newCabinet
@@ -538,62 +547,86 @@ struct PlaceForm: View {
     @State private var location = ""
     @State private var description = ""
     @State private var categories: Set<String> = []
+    /// Where a new box goes; it starts with the place the form was opened from.
+    @State private var place = Place.loose
+    @State private var placeName: String?
+    @State private var isChoosingPlace = false
+    @State private var isScanningPlace = false
+    @State private var isAddingCategory = false
     @State private var isBusy = false
     @State private var failure: String?
+    @State private var numbersUsedUp = false
     @FocusState private var titleFocused: Bool
+
+    /// Creating needs a number for the label; changing does not.
+    private var isNew: Bool {
+        switch mode {
+        case .newCabinet, .newBox: true
+        default: false
+        }
+    }
+
+    private var isNewBox: Bool {
+        if case .newBox = mode { true } else { false }
+    }
 
     private var heading: String {
         switch mode {
-        case .newCabinet: String(localized: "Neuer Schrank")
+        case .newCabinet: String(localized: "Schrank anlegen")
         case .editCabinet: String(localized: "Schrank bearbeiten")
-        case .newBox: String(localized: "Neue Kiste")
+        case .newBox: String(localized: "Kiste anlegen")
         case .editBox: String(localized: "Kiste bearbeiten")
         }
     }
 
+    private var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty && !isBusy && !(isNew && session.sync.isOutOfNumbers)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name", text: $title)
-                        .focused($titleFocused)
-                        .accessibilityIdentifier("place-name")
-                    if mode.isCabinet {
-                        TextField("Wo steht er? (optional)", text: $location)
-                    }
-                    TextField("Beschreibung (optional)", text: $description, axis: .vertical).lineLimit(1...4)
+        FittedSheet {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text(heading).brandFont(size: 24, relativeTo: .title2).foregroundStyle(.ink).lineLimit(1)
+                    Spacer()
+                    Button("Abbrechen") { dismiss() }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                 }
-                .surfaceRows()
-                if !session.categories.isEmpty {
-                    Section("Kategorien") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(session.categories) { entry in
-                                Button(entry.name) {
-                                    if !categories.insert(entry.name).inserted { categories.remove(entry.name) }
-                                }
-                                .buttonStyle(ChipButtonStyle(isOn: categories.contains(entry.name)))
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .surfaceRows()
+
+                TextField(mode.isCabinet ? "Name des Schranks" : "Name der Kiste", text: $title)
+                    .font(.title3)
+                    .focused($titleFocused)
+                    .submitLabel(.done)
+                    .onSubmit(save)
+                    .accessibilityIdentifier("place-name")
+                    .fieldStyle()
+
+                if isNewBox {
+                    PlaceRow(name: placeName, onScan: { isScanningPlace = true }) { isChoosingPlace = true }
+                        .accessibilityIdentifier("place-place")
                 }
-            }
-            .paperBackground()
-            .navigationTitle(heading)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { dismiss() }
+                if mode.isCabinet {
+                    TextField("Wo steht er? (optional)", text: $location).fieldStyle()
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern", systemImage: "checkmark", action: save)
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isBusy)
-                        .accessibilityIdentifier("place-save")
+                TextField("Beschreibung (optional)", text: $description, axis: .vertical).lineLimit(1...3).fieldStyle()
+
+                CategoryMenu(selection: $categories) { isAddingCategory = true }
+
+                if let failure {
+                    Text(failure).font(.subheadline).foregroundStyle(.danger)
                 }
+                if isNew { NumbersNote() }
+
+                Button(action: save) {
+                    if isBusy { ProgressView().tint(.onAccent) } else { Text(isNew ? "Anlegen" : "Speichern") }
+                }
+                .buttonStyle(.primary)
+                .disabled(!canSave)
+                .accessibilityIdentifier("place-save")
             }
         }
-        .onAppear {
+        .task {
             switch mode {
             case .editCabinet(let cabinet):
                 title = cabinet.title
@@ -604,18 +637,41 @@ struct PlaceForm: View {
                 title = box.title
                 description = box.description
                 categories = Set(box.categories)
-            default:
+            case .newBox(let start):
+                place = start
+                titleFocused = true
+                // The name of the place the form was opened from.
+                if let id = start.boxId {
+                    placeName = (try? await InventoryAPI.box(id))?.title
+                } else if let id = start.cabinetId {
+                    placeName = (try? await InventoryAPI.cabinet(id))?.title
+                }
+            case .newCabinet:
                 titleFocused = true
             }
         }
-        .failureAlert($failure)
+        .newCategoryPrompt(isPresented: $isAddingCategory) { categories.insert($0) }
+        .numbersUsedUpAlert(isPresented: $numbersUsedUp) { dismiss() }
+        .sheet(isPresented: $isScanningPlace) {
+            PlaceScanSheet(current: place) { target, label in
+                place = target
+                placeName = label
+            }
+        }
+        .sheet(isPresented: $isChoosingPlace) {
+            MoveSheet(subject: title.isEmpty ? String(localized: "Kiste") : title, current: place) { target in
+                place = target.place
+                placeName = target.label
+            }
+        }
     }
 
     private func save() {
-        guard let household = session.household else { return }
+        guard canSave, let household = session.household else { return }
         let name = title.trimmingCharacters(in: .whitespaces)
         let chosen = categories.sorted()
         isBusy = true
+        failure = nil
         Task {
             do {
                 switch mode {
@@ -625,7 +681,7 @@ struct PlaceForm: View {
                 case .editCabinet(let cabinet):
                     try await InventoryAPI.updateCabinet(
                         cabinet, title: name, description: description, location: location, categories: chosen)
-                case .newBox(let place):
+                case .newBox:
                     _ = try await InventoryAPI.createBox(
                         household: household.id, title: name, description: description, categories: chosen, place: place)
                 case .editBox(let box):
@@ -633,7 +689,15 @@ struct PlaceForm: View {
                 }
                 session.touch()
                 onChange()
-                dismiss()
+                // The reminder comes first when this took the last number; it closes the sheet.
+                if isNew, await LocalStore.shared.status.isOutOfNumbers {
+                    numbersUsedUp = true
+                } else {
+                    dismiss()
+                }
+            } catch OfflineError.outOfNumbers {
+                failure = NumbersMessage.usedUp
+                isBusy = false
             } catch {
                 failure = String(localized: "Das konnte nicht gespeichert werden.")
                 isBusy = false
@@ -654,6 +718,7 @@ struct ItemEditView: View {
     @State private var description = ""
     @State private var barcode = ""
     @State private var categories: Set<String> = []
+    @State private var tags: Set<String> = []
     @State private var hideWhenEmpty = false
     @State private var isScanning = false
     @State private var isBusy = false
@@ -675,20 +740,18 @@ struct ItemEditView: View {
                     }
                 }
                 .surfaceRows()
-                if !session.categories.isEmpty {
-                    Section("Kategorien") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(session.categories) { entry in
-                                Button(entry.name) {
-                                    if !categories.insert(entry.name).inserted { categories.remove(entry.name) }
-                                }
-                                .buttonStyle(ChipButtonStyle(isOn: categories.contains(entry.name)))
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .surfaceRows()
+                Section("Kategorien") {
+                    CategoryChips(selection: $categories)
                 }
+                .surfaceRows()
+                Section {
+                    TagChips(selection: $tags)
+                } header: {
+                    Text("Schlagworte")
+                } footer: {
+                    Text("Frei wählbare Stichworte quer zu den Kategorien, etwa „Winter“ oder „Camping“. Die Suche findet Gegenstände auch darüber.")
+                }
+                .surfaceRows()
                 Section {
                     Picker("Wenn aufgebraucht", selection: $hideWhenEmpty) {
                         Text("Als leer anzeigen").tag(false)
@@ -721,6 +784,7 @@ struct ItemEditView: View {
             description = item.description
             barcode = item.externalBarcode
             categories = Set(item.categories)
+            tags = Set(item.tags)
             hideWhenEmpty = item.hideWhenEmpty
         }
         .sheet(isPresented: $isScanning) {
@@ -738,8 +802,8 @@ struct ItemEditView: View {
             do {
                 try await InventoryAPI.updateItem(
                     item, title: title.trimmingCharacters(in: .whitespaces), description: description,
-                    categories: categories.sorted(), externalBarcode: barcode.trimmingCharacters(in: .whitespaces),
-                    hideWhenEmpty: hideWhenEmpty)
+                    categories: categories.sorted(), tags: tags.sorted(),
+                    externalBarcode: barcode.trimmingCharacters(in: .whitespaces), hideWhenEmpty: hideWhenEmpty)
                 session.touch()
                 onChange()
                 dismiss()

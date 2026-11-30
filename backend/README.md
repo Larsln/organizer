@@ -84,6 +84,10 @@ for the same household and changes nothing in the old database.
   its place.
 - Cabinets, boxes and items of a household share one counter
   (`households.last_number`); the number is what a label carries.
+- A device that works offline numbers new things itself, from a block the
+  counter skipped for it (`number_reservations`), and sends its changes later
+  under a key each. `HandleOnce` stores the key in the same transaction as the
+  change, so a change that arrives twice is carried out once.
 - `EnsureHouseholdMember` serves a request only to members of the household
   of everything the URL names. Ids in a request body are validated against
   the household as well.

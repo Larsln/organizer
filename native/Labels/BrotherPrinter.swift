@@ -20,6 +20,12 @@ enum PrintFailure: Error, Sendable {
     case connect, noTape, coverOpen, busy, jam, battery, unknownTape, unsupportedModel, canceled, other
 }
 
+/// One label and how often it is printed.
+struct LabelPage: Sendable {
+    let image: CGImage
+    let copies: Int
+}
+
 /// What the printer reports about itself before printing.
 struct PrinterState: Sendable {
     let tapeMm: Int
@@ -94,8 +100,14 @@ actor BrotherPrinter {
         }
     }
 
-    /// Prints one label bitmap on the tape that is loaded.
-    func print(_ image: CGImage, on printer: LabelPrinter) throws {
+    /// Prints label bitmaps on the tape that is loaded, all of them in one job.
+    ///
+    /// Before the first label of a job the printer pushes out the blank tape that lies between
+    /// its print head and its cutter. Labels printed together share that lead, so one job wastes
+    /// the least tape. With `keepingLastInPrinter` the last label is not pushed out and cut
+    /// either: it waits in the printer and the next job continues right behind it.
+    func print(_ pages: [LabelPage], keepingLastInPrinter: Bool = false, on printer: LabelPrinter) throws {
+        guard let first = pages.first else { return }
         try withDriver(printer) { driver in
             let loaded = try load(driver, hint: printer.model)
             guard BRLMPrinterClassifier.classifyPrinterSeriese(from: loaded.model) == .PT,
@@ -108,8 +120,28 @@ actor BrotherPrinter {
             settings.halftone = .threshold
             settings.autoCut = true
             settings.halfCut = false
+            settings.chainPrint = keepingLastInPrinter
 
-            let error = driver.printImage(with: image, settings: settings)
+            let error: BRLMPrintError
+            if pages.count == 1 {
+                settings.numCopies = UInt(max(1, first.copies))
+                error = driver.printImage(with: first.image, settings: settings)
+            } else {
+                // Several different labels go to the printer as files, each as often as wanted.
+                let folder = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("labels-\(UUID().uuidString)", isDirectory: true)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                defer { try? FileManager.default.removeItem(at: folder) }
+                var files: [URL] = []
+                for (index, page) in pages.enumerated() {
+                    let file = folder.appendingPathComponent("\(index).png")
+                    guard let data = UIImage(cgImage: page.image).pngData(), (try? data.write(to: file)) != nil else {
+                        throw PrintFailure.other
+                    }
+                    files += Array(repeating: file, count: max(1, page.copies))
+                }
+                error = driver.printImage(with: files, settings: settings)
+            }
             switch error.code {
             case .noError: return
             case .printerStatusErrorPaperEmpty: throw PrintFailure.noTape

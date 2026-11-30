@@ -101,6 +101,7 @@ class StockController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
             'hide_when_empty' => ['nullable', 'boolean'],
         ]);
+        $chosen = $this->chosen($request, 'removals');
 
         $location = isset($data['location_id']) ? $item->locations()->find($data['location_id']) : null;
         if ($location === null && $request->hasAny(['cabinet_id', 'box_id'])) {
@@ -111,6 +112,7 @@ class StockController extends Controller
         $this->stock->takeOut(
             $item, $data['quantity'], $location, $request->user(),
             isset($data['reason']) ? RemovalReason::from($data['reason']) : null, $data['note'] ?? '',
+            $chosen['id'] ?? null,
         );
         if (isset($data['hide_when_empty'])) {
             $item->update(['hide_when_empty' => $data['hide_when_empty']]);

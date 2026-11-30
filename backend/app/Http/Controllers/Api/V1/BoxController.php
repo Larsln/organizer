@@ -60,10 +60,12 @@ class BoxController extends Controller
     {
         $data = $this->validated($request, true);
         $place = $this->place($request, $household);
+        $chosen = $this->chosen($request, 'boxes', numbered: true);
 
-        $box = DB::transaction(function () use ($household, $data, $place) {
+        $box = DB::transaction(function () use ($request, $household, $data, $place, $chosen) {
             $box = $household->boxes()->create([
-                'number' => $household->nextNumber(),
+                ...(isset($chosen['id']) ? ['id' => $chosen['id']] : []),
+                'number' => $household->numberFor($request->user(), $chosen['number'] ?? null),
                 'title' => $data['title'],
                 'description' => $data['description'] ?? '',
                 'cabinet_id' => $place->cabinetId,

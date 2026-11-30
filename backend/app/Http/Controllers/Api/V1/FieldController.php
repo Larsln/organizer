@@ -43,6 +43,7 @@ class FieldController extends Controller
 
         $field = $household->fieldDefinitions()->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
             ?? $household->fieldDefinitions()->create([
+                ...$this->chosen($request, 'field_definitions'),
                 'name' => $name,
                 'kind' => $data['kind'],
                 'unit' => trim($data['unit'] ?? ''),
@@ -127,19 +128,24 @@ class FieldController extends Controller
 
     /**
      * Store a best-before date for an item. The household's expiry property
-     * is defined on first use, under the name the client gives it.
+     * is defined on first use, under the name (and id) the client gives it.
      */
     public function bestBefore(Request $request, Item $item): Response
     {
         $data = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'field_name' => ['required', 'string', 'max:100'],
+            // The id the property gets when this request defines it.
+            'field_id' => ['sometimes', 'uuid'],
         ]);
 
         $fields = $item->household->fieldDefinitions();
         $field = (clone $fields)->where('role', FieldDefinition::ROLE_EXPIRY)->first()
             ?? (clone $fields)->where('name', $data['field_name'])->first()
-            ?? $fields->create(['name' => $data['field_name'], 'kind' => FieldKind::Date, 'role' => FieldDefinition::ROLE_EXPIRY]);
+            ?? $fields->create([
+                ...(isset($data['field_id']) ? ['id' => $data['field_id']] : []),
+                'name' => $data['field_name'], 'kind' => FieldKind::Date, 'role' => FieldDefinition::ROLE_EXPIRY,
+            ]);
 
         ItemFieldValue::query()->updateOrInsert(
             ['item_id' => $item->id, 'field_definition_id' => $field->id],

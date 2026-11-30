@@ -69,7 +69,6 @@ EN = {
     "Das Band klemmt oder lässt sich nicht einziehen.": "The tape is jammed or cannot be fed.",
     "Das Entnehmen hat nicht geklappt.": "Taking it out did not work.",
     "Das Etikett konnte nicht gedruckt werden.": "The label could not be printed.",
-    "Das Foto konnte nicht hochgeladen werden.": "The photo could not be uploaded.",
     "Das Konto konnte nicht angelegt werden.": "The account could not be created.",
     "Das Mitglied konnte nicht entfernt werden.": "The member could not be removed.",
     "Das hat nicht geklappt": "That did not work",
@@ -120,6 +119,15 @@ EN = {
         "This printer is not supported. Brother P-touch printers (PT series) work.",
     "Drucke auf %lld-mm-Band …": "Printing on %lld mm tape…",
     "Drucken": "Print",
+    "Alle %lld Etiketten drucken": "Print all %lld labels",
+    "%lld Etiketten für %lld Gegenstände": "%lld labels for %lld items",
+    "Band sparen": "Save tape",
+    "Das letzte Etikett bleibt im Drucker, bis du weiterdruckst oder am Drucker schneidest. Der leere Vorlauf fällt dann nicht bei jedem Druck an.":
+        "The last label stays in the printer until you print again or cut at the printer. The blank lead is then not fed with every print.",
+    "Das letzte Etikett steckt noch im Drucker.": "The last label is still in the printer.",
+    "%lld Etiketten drucken": "Print %lld labels",
+    "%lld Etiketten gedruckt": "%lld labels printed",
+    "Drucke %lld Etiketten auf %lld-mm-Band …": "Printing %lld labels on %lld mm tape…",
     "Drucker koppeln": "Pair printer",
     "Du konntest den Haushalt nicht verlassen.": "You could not leave the household.",
     "E-Mail": "Email",
@@ -211,6 +219,10 @@ EN = {
     "Kein Brother-Drucker gefunden. Schalte den Drucker ein und kopple ihn per Bluetooth.":
         "No Brother printer found. Switch the printer on and pair it via Bluetooth.",
     "Kein Produktcode": "No product code",
+    "Kein Zugriff auf die Kamera": "No access to the camera",
+    "Erlaube Organizer die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.":
+        "Allow Organizer to use the camera in Settings, or type the code from the label below.",
+    "Einstellungen öffnen": "Open Settings",
     "Keine Kamera verfügbar": "No camera available",
     "Keine Kategorie": "No category",
     "Keine Verbindung zu %@. Ist der Drucker eingeschaltet und in der Nähe?":
@@ -245,6 +257,9 @@ EN = {
     "Nein": "No",
     "Neue Eigenschaft": "New property",
     "Neue Kategorie": "New category",
+    "Neue Kategorie …": "New category…",
+    "Neu": "New",
+    "Die Kategorie konnte nicht angelegt werden.": "The category could not be created.",
     "Neue Kiste": "New box",
     "Neuer Haushalt": "New household",
     "Neuer Schrank": "New cabinet",
@@ -310,6 +325,7 @@ EN = {
     "Woanders hinlegen": "Put it somewhere else",
     "Zahl": "Number",
     "Ziel scannen": "Scan destination",
+    "Ort scannen": "Scan place",
     "Zurück": "Back",
     "Zurück nach %@": "Back to %@",
     "Zurücklegen": "Put back",
@@ -338,6 +354,48 @@ EN = {
     "zurückgelegt": "put back",
     "Öffnen": "Open",
     "Über AirDrop oder AirPrint …": "With AirDrop or AirPrint…",
+    "Name des Schranks": "Name of the cabinet",
+    "Name der Kiste": "Name of the box",
+    "Ort": "Place",
+    "1 Foto": "1 photo",
+    "Foto entfernen": "Remove photo",
+    "Das Schlagwort konnte nicht angelegt werden.": "The tag could not be created.",
+    "Frei wählbare Stichworte quer zu den Kategorien, etwa „Winter“ oder „Camping“. Die Suche findet Gegenstände auch darüber.":
+        "Free keywords across the categories, such as “winter” or “camping”. The search finds items by them as well.",
+    # Offline
+    "Offline": "Offline",
+    "1 Änderung wird übertragen": "Sending 1 change",
+    "%lld Änderungen werden übertragen": "Sending %lld changes",
+    "Du siehst den Stand vom letzten Abgleich.": "You see what the app fetched last.",
+    "1 Änderung wartet auf den Server.": "1 change is waiting for the server.",
+    "%lld Änderungen warten auf den Server.": "%lld changes are waiting for the server.",
+    "Keine Nummern mehr für neue Etiketten: Neues anlegen geht erst wieder mit Verbindung.":
+        "No numbers left for new labels: creating new things needs a connection again.",
+    "Noch 1 Nummer für ein neues Etikett.": "1 number left for a new label.",
+    "Noch %lld Nummern für neue Etiketten.": "%lld numbers left for new labels.",
+    "Der Vorrat an Nummern für neue Etiketten ist aufgebraucht. Sobald die App den Server wieder erreicht, holt sie sich neue.":
+        "The reserve of numbers for new labels is used up. The app fetches new ones as soon as it reaches the server again.",
+    "Offline: Der Vorrat an Nummern reicht noch für 1 neues Etikett.":
+        "Offline: the reserve of numbers lasts for 1 more new label.",
+    "Offline: Der Vorrat an Nummern reicht noch für %lld neue Etiketten.":
+        "Offline: the reserve of numbers lasts for %lld more new labels.",
+    "Vorrat an Nummern aufgebraucht": "Reserve of numbers used up",
+    "Das war die letzte Nummer, die die App für neue Etiketten vorrätig hatte. Weitere Schränke, Kisten und Gegenstände kannst du erst anlegen, wenn die App den Server wieder erreicht. Neue Nummern holt sie sich dann von selbst.":
+        "That was the last number the app had in reserve for new labels. You can create more cabinets, boxes and items once the app reaches the server again. It then fetches new numbers by itself.",
+    "Der Vorrat an Nummern für neue Etiketten ist aufgebraucht. Neues anlegen geht erst wieder, wenn die App den Server erreicht.":
+        "The reserve of numbers for new labels is used up. Creating new things works again once the app reaches the server.",
+    "Nicht übernommen": "Not applied",
+    "1 Änderung wurde nicht übernommen": "1 change was not applied",
+    "%lld Änderungen wurden nicht übernommen": "%lld changes were not applied",
+    "Tippen, um zu sehen, welche": "Tap to see which",
+    "„%@“ liegt jetzt ohne festen Ort: Der Ort wurde inzwischen gelöscht.":
+        "“%@” now has no fixed place: its place was deleted in the meantime.",
+    "„%@“: Die Änderung wurde nicht übernommen.": "“%@”: the change was not applied.",
+    "1 Änderung hat den Server noch nicht erreicht und geht beim Abmelden verloren.":
+        "1 change has not reached the server yet and will be lost when you sign out.",
+    "%lld Änderungen haben den Server noch nicht erreicht und gehen beim Abmelden verloren.":
+        "%lld changes have not reached the server yet and will be lost when you sign out.",
+    "Das Foto konnte nicht gespeichert werden.": "The photo could not be saved.",
     "Übernehmen": "Apply",
 }
 

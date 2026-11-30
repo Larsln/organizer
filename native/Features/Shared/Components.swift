@@ -171,6 +171,48 @@ struct QuantityPicker: View {
     }
 }
 
+/// Where a new thing goes, as a row that opens the list of places. It is the one choice that
+/// matters for everything that is put away, so it is not one chip among many.
+struct PlaceRow: View {
+    /// The name of the chosen cabinet or box; nil for no fixed place.
+    let name: String?
+    /// Goes straight to scanning the label of the place.
+    var onScan: (() -> Void)?
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(.accent)
+                    Text("Ort").foregroundStyle(.inkMuted)
+                    Spacer(minLength: 8)
+                    Text(name ?? String(localized: "Ohne festen Ort"))
+                        .font(.body.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.inkMuted)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, onScan == nil ? 16 : 12)
+                .frame(minHeight: 52)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            if let onScan {
+                Divider().frame(height: 28)
+                Button("Ort scannen", systemImage: "qrcode.viewfinder", action: onScan)
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.accent)
+                    .frame(width: 52, height: 52)
+                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("place-scan")
+            }
+        }
+        .background(.well, in: .field)
+    }
+}
+
 /// A sentence that says what will be true after confirming.
 struct ConsequenceNote: View {
     let text: String

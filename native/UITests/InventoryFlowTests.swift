@@ -9,19 +9,31 @@ import XCTest
 final class InventoryFlowTests: XCTestCase {
     private let app = XCUIApplication()
     private let household = "UI-Test \(Int(Date().timeIntervalSince1970) % 100_000)"
+    private static let german = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app.launchArguments = ["--reset-session", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        // The offline flow starts the app with a reserve of three label numbers, to see it run out.
+        let small = name.contains("testWorkingWithoutTheServer") ? ["--small-reserve"] : []
+        app.launchArguments = ["--reset-session"] + small + Self.german
+        app.launch()
+    }
+
+    /// Ends the app and starts it again; what it kept on the device is still there unless the
+    /// arguments say otherwise.
+    private func relaunch(_ arguments: [String]) {
+        app.terminate()
+        app.launchArguments = arguments + Self.german
         app.launch()
     }
 
     override func tearDown() async throws {
         // What the screen looked like when the test ended, for looking into a failure.
-        shot("zz_end")
+        let test = name.split(separator: " ").last.map { $0.trimmingCharacters(in: .punctuationCharacters) } ?? "test"
+        shot("zz_end_\(test)")
         if let directory = ProcessInfo.processInfo.environment["SHOT_DIR"] {
             try? app.debugDescription.write(
-                to: URL(fileURLWithPath: directory).appendingPathComponent("zz_end.txt"), atomically: true, encoding: .utf8)
+                to: URL(fileURLWithPath: directory).appendingPathComponent("zz_end_\(test).txt"), atomically: true, encoding: .utf8)
         }
     }
 
@@ -52,8 +64,31 @@ final class InventoryFlowTests: XCTestCase {
         shot("04_quick_add")
         element("quickadd-submit").settledTap()
         XCTAssertTrue(app.staticTexts["3 × Zollstock"].waitForExistence(timeout: 20))
+
+        // Three pieces need three labels: the print sheet starts with that number.
+        element("quickadd-print-Zollstock").settledTap()
+        XCTAssertTrue(app.buttons["3 Etiketten drucken"].waitForExistence(timeout: 10))
+        shot("05_print_three")
+        dragPrintSheetAway()
+        XCTAssertTrue(app.buttons["3 Etiketten drucken"].waitForNonExistence(timeout: 10))
+
+        // A category that is missing can be added right where one is chosen.
+        element("quickadd-category").settledTap()
+        press(app.buttons["Neue Kategorie …"].firstMatch)
+        answerAlert(with: "Messen", confirm: "Hinzufügen")
+        XCTAssertTrue(app.buttons["Messen"].waitForExistence(timeout: 15), "the new category is chosen at once")
+        itemName.settledTap()
         itemName.typeText("Wasserwaage\n")
         XCTAssertTrue(app.staticTexts["Wasserwaage"].waitForExistence(timeout: 20))
+
+        // Everything that was put away prints as one job.
+        element("quickadd-print-all").settledTap()
+        XCTAssertTrue(app.buttons["4 Etiketten drucken"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["4 Etiketten für 2 Gegenstände"].exists)
+        XCTAssertTrue(element("print-save-tape").exists)
+        shot("05_print_all")
+        dragPrintSheetAway()
+        XCTAssertTrue(app.buttons["4 Etiketten drucken"].waitForNonExistence(timeout: 10))
         shot("05_quick_add_added")
         element("quickadd-done").settledTap()
         XCTAssertTrue(app.staticTexts["3/3"].waitForExistence(timeout: 15))
@@ -129,6 +164,8 @@ final class InventoryFlowTests: XCTestCase {
         app.buttons["Etikett drucken"].firstMatch.settledTap()
         XCTAssertTrue(app.buttons["Drucken"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.images["Vorschau des Etiketts"].exists)
+        app.steppers.firstMatch.buttons.element(boundBy: 1).settledTap()
+        XCTAssertTrue(app.buttons["2 Etiketten drucken"].waitForExistence(timeout: 10))
         shot("13_print")
         app.swipeDown(velocity: .fast)
 
@@ -212,8 +249,14 @@ final class InventoryFlowTests: XCTestCase {
         XCTAssertTrue(editName.waitForExistence(timeout: 10))
         editName.settledTap()
         editName.typeText(" M4")
+        // The form offers a chip for a category that does not exist yet and ticks it.
+        element("category-new").settledTap()
+        answerAlert(with: "Kleinteile", confirm: "Hinzufügen")
+        XCTAssertTrue(app.buttons["Kleinteile"].waitForExistence(timeout: 15))
+        shot("form_item_new_category")
         app.buttons["Speichern"].firstMatch.settledTap()
         XCTAssertTrue(app.staticTexts["Schrauben M4"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Kleinteile"].waitForExistence(timeout: 15), "the new category is saved with the item")
 
         // ── Moving into a box: its cabinet opens to show it ─────────────────────
         element("item-move").settledTap()
@@ -306,8 +349,143 @@ final class InventoryFlowTests: XCTestCase {
         deleteHousehold()
     }
 
+    /// What the app keeps on the device carries it without the server: looking things up,
+    /// putting new things away with a number from the reserve, changing stock. When the reserve
+    /// is used up the app says so. Back in reach of the server, everything arrives there.
+    func testWorkingWithoutTheServer() throws {
+        signInAndCreateHousehold()
+        addFromMenu("Schrank anlegen")
+        fillPlaceForm(name: "Regal")
+        tap(label: "Regal")
+        XCTAssertTrue(app.staticTexts["Hier liegt noch nichts."].waitForExistence(timeout: 15))
+        addFromMenu("Gegenstände hinzufügen")
+        let itemName = element("quickadd-name")
+        XCTAssertTrue(itemName.waitForExistence(timeout: 10))
+        itemName.typeText("Schrauben")
+        for _ in 0..<4 { element("quickadd-more").settledTap() }
+        element("quickadd-submit").settledTap()
+        XCTAssertTrue(app.staticTexts["5 × Schrauben"].waitForExistence(timeout: 20))
+        element("quickadd-done").settledTap()
+        backToHome()
+        XCTAssertFalse(element("sync-notice").exists, "in step with the server there is nothing to say")
+        // Time for the app to top up its reserve of numbers before the server goes away.
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+
+        // ── No server ───────────────────────────────────────────────────────────
+        relaunch(["--offline", "--small-reserve"])
+        let notice = element("sync-notice")
+        XCTAssertTrue(element("cabinet-row-Regal").waitForExistence(timeout: 20), "the inventory shows from the device")
+        XCTAssertTrue(notice.waitForExistence(timeout: 20))
+        XCTAssertTrue(notice.label.contains("Offline"), notice.label)
+        XCTAssertTrue(notice.label.contains("Noch 3 Nummern"), notice.label)
+        shot("30_offline_home")
+
+        tap(label: "Regal")
+        XCTAssertTrue(element("item-row-Schrauben").waitForExistence(timeout: 15))
+        addFromMenu("Gegenstände hinzufügen")
+        XCTAssertTrue(itemName.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("numbers-note").waitForExistence(timeout: 10), "few numbers left: the sheet says so")
+        itemName.typeText("Dübel\n")
+        XCTAssertTrue(app.staticTexts["Dübel"].waitForExistence(timeout: 20))
+        itemName.settledTap()
+        itemName.typeText("Nägel\n")
+        XCTAssertTrue(app.staticTexts["Nägel"].waitForExistence(timeout: 20))
+        shot("31_offline_quick_add")
+
+        // The third new thing takes the last number: the app reminds that more need the server.
+        itemName.settledTap()
+        itemName.typeText("Haken\n")
+        let usedUp = app.alerts["Vorrat an Nummern aufgebraucht"]
+        XCTAssertTrue(usedUp.waitForExistence(timeout: 20))
+        shot("32_numbers_used_up")
+        usedUp.buttons["OK"].settledTap()
+        XCTAssertTrue(app.staticTexts["Haken"].waitForExistence(timeout: 10))
+        itemName.settledTap()
+        itemName.typeText("Zange")
+        XCTAssertFalse(element("quickadd-submit").isEnabled, "nothing new without a number")
+        XCTAssertTrue(element("numbers-note").label.contains("aufgebraucht"), element("numbers-note").label)
+        shot("33_no_numbers_left")
+        element("quickadd-done").settledTap()
+        XCTAssertTrue(element("item-row-Haken").waitForExistence(timeout: 15))
+        XCTAssertFalse(element("item-row-Zange").exists)
+
+        // Stock changes offline as well.
+        tap(label: "Schrauben")
+        XCTAssertTrue(app.staticTexts["von 5 am Platz"].waitForExistence(timeout: 15))
+        element("item-takeout").settledTap()
+        XCTAssertTrue(element("takeout-submit").waitForExistence(timeout: 10))
+        element("takeout-submit").settledTap()
+        XCTAssertTrue(element("stock-out-row").waitForExistence(timeout: 15))
+        app.buttons["Auffüllen"].firstMatch.settledTap()
+        answerAlert(with: "3", confirm: "Hinzufügen")
+        XCTAssertTrue(app.staticTexts["von 8 am Platz"].waitForExistence(timeout: 15))
+        shot("34_offline_item")
+        backToHome()
+
+        // Three new things, one taken out, one refilled.
+        let waiting = NSPredicate(format: "label CONTAINS %@", "5 Änderungen warten")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: waiting, object: notice)], timeout: 15), .completed,
+            notice.label)
+        XCTAssertTrue(notice.label.contains("Keine Nummern mehr"), notice.label)
+        XCTAssertTrue(element("home-out").exists)
+        let search = app.searchFields.firstMatch
+        focus(search)
+        search.typeText("Düb")
+        XCTAssertTrue(element("search-hit-Dübel").waitForExistence(timeout: 15), "search works on the device")
+        shot("35_offline_search")
+        closeSearch()
+
+        // ── The server is back ──────────────────────────────────────────────────
+        relaunch(["--small-reserve"])
+        XCTAssertTrue(element("cabinet-row-Regal").waitForExistence(timeout: 20))
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 40), "everything that waited went out")
+        XCTAssertFalse(element("sync-problems").exists)
+        shot("36_back_online")
+
+        // Signing in anew removes the device's copy: what shows now is what the server has.
+        relaunch(["--reset-session"])
+        signIn()
+        let entry = element("household-\(household)")
+        XCTAssertTrue(waitForEither(entry, element("cabinet-row-Regal"), timeout: 25))
+        if entry.exists { entry.settledTap() }
+        tap(label: "Regal")
+        for title in ["Dübel", "Haken", "Nägel", "Schrauben"] {
+            XCTAssertTrue(element("item-row-\(title)").waitForExistence(timeout: 15), title)
+        }
+        tap(label: "Schrauben")
+        XCTAssertTrue(app.staticTexts["von 8 am Platz"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element("stock-out-row").exists)
+        shot("37_server_has_it")
+        backToHome()
+
+        deleteHousehold()
+    }
+
     /// Signs in and opens a household made for this test run.
     private func signInAndCreateHousehold(checkingWrongPassword: Bool = false) {
+        signIn(checkingWrongPassword: checkingWrongPassword)
+
+        // ── A household of its own ──────────────────────────────────────────────
+        let create = element("household-create")
+        let homeTitle = element("home-title")
+        XCTAssertTrue(waitForEither(create, homeTitle, timeout: 25))
+        if homeTitle.exists {
+            homeTitle.settledTap()
+            press(app.buttons["Haushalte verwalten"].firstMatch)
+            XCTAssertTrue(create.waitForExistence(timeout: 10))
+        }
+        create.settledTap()
+        let nameField = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.typeText(household)
+        app.alerts.firstMatch.buttons["Anlegen"].settledTap()
+        let title = element("home-title")
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        XCTAssertTrue(title.label.contains(household), title.label)
+    }
+
+    private func signIn(checkingWrongPassword: Bool = false) {
         // ── Sign in: a wrong password keeps the address ─────────────────────────
         let email = element("auth-email")
         XCTAssertTrue(email.waitForExistence(timeout: 20))
@@ -325,22 +503,6 @@ final class InventoryFlowTests: XCTestCase {
         focus(password)
         password.typeText("e2e-test-local-only")
         element("auth-submit").settledTap()
-
-        // ── A household of its own ──────────────────────────────────────────────
-        let create = element("household-create")
-        let homeTitle = element("home-household")
-        XCTAssertTrue(waitForEither(create, homeTitle, timeout: 25))
-        if homeTitle.exists {
-            homeTitle.settledTap()
-            press(app.buttons["Haushalte verwalten"].firstMatch)
-            XCTAssertTrue(create.waitForExistence(timeout: 10))
-        }
-        create.settledTap()
-        let nameField = app.alerts.firstMatch.textFields.firstMatch
-        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        nameField.typeText(household)
-        app.alerts.firstMatch.buttons["Anlegen"].settledTap()
-        XCTAssertTrue(app.staticTexts[household].waitForExistence(timeout: 20))
     }
 
     /// Taps an element once it can be hit. Right after going back, a screen is still sliding
@@ -373,7 +535,15 @@ final class InventoryFlowTests: XCTestCase {
         app.swipeUp()
         delete.settledTap()
         app.buttons["Endgültig löschen"].settledTap()
-        XCTAssertTrue(app.staticTexts[household].waitForNonExistence(timeout: 20))
+        // Gone once the start screen shows another household, or the list of households without it.
+        let title = element("home-title")
+        let end = Date().addingTimeInterval(20)
+        var isGone = false
+        while !isGone, Date() < end {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            isGone = title.exists ? !title.label.contains(household) : !app.buttons["household-\(household)"].exists
+        }
+        XCTAssertTrue(isGone, "the deleted household is still there")
     }
 
     /// Opens the "more" menu of a detail page and chooses an entry.
@@ -444,6 +614,14 @@ final class InventoryFlowTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 15))
         plus.settledTap()
         press(app.buttons[entry].firstMatch)
+    }
+
+    /// Closes the print sheet, which has no button for it: a tap on the dimmed screen above
+    /// it, and a long swipe down should that not have done it.
+    private func dragPrintSheetAway() {
+        let preview = app.images["Vorschau des Etiketts"].firstMatch
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        if !preview.waitForNonExistence(timeout: 4) { app.swipeDown(velocity: .fast) }
     }
 
     private func fillPlaceForm(name: String) {

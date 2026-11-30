@@ -26,8 +26,11 @@ class PhotoController extends Controller
     public function store(Request $request, Item $item, PhotoStore $photos): ItemPhotoResource
     {
         $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,png,heic,webp', 'max:15360']]);
+        $chosen = $this->chosen($request, 'item_photos');
 
-        return new ItemPhotoResource($item->photos()->create(['path' => $photos->put($item, $request->file('photo'))]));
+        return new ItemPhotoResource(
+            $item->photos()->create([...$chosen, 'path' => $photos->put($item, $request->file('photo'))]),
+        );
     }
 
     public function destroy(ItemPhoto $photo, PhotoStore $photos): Response

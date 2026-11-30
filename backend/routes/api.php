@@ -8,11 +8,13 @@ use App\Http\Controllers\Api\V1\HouseholdController;
 use App\Http\Controllers\Api\V1\InvitationController;
 use App\Http\Controllers\Api\V1\ItemController;
 use App\Http\Controllers\Api\V1\LabelController;
+use App\Http\Controllers\Api\V1\OfflineController;
 use App\Http\Controllers\Api\V1\PhotoController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\ServerController;
 use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Middleware\EnsureHouseholdMember;
+use App\Http\Middleware\HandleOnce;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -24,7 +26,7 @@ Route::prefix('v1')->group(function () {
     // The link carries its own signature, so image views can load it without a token.
     Route::get('photos/{photo}/file', [PhotoController::class, 'file'])->middleware('signed')->name('photos.file');
 
-    Route::middleware(['auth:sanctum', EnsureHouseholdMember::class])->group(function () {
+    Route::middleware(['auth:sanctum', EnsureHouseholdMember::class, HandleOnce::class])->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('auth/user', [AuthController::class, 'user']);
 
@@ -64,6 +66,9 @@ Route::prefix('v1')->group(function () {
 
             Route::get('out', [StockController::class, 'out']);
             Route::get('search', SearchController::class);
+
+            Route::get('snapshot', [OfflineController::class, 'snapshot']);
+            Route::post('numbers', [OfflineController::class, 'reserveNumbers']);
         });
 
         Route::delete('categories/{category}', [LabelController::class, 'destroyCategory']);

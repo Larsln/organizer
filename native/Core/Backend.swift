@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// A JSON value sent to the server.
-enum JSON: Encodable, Sendable, Equatable {
+enum JSON: Codable, Sendable, Equatable {
     case string(String)
     case integer(Int)
     case double(Double)
@@ -15,6 +15,26 @@ enum JSON: Encodable, Sendable, Equatable {
     static func optional(_ text: String?) -> JSON { text.map(JSON.string) ?? .null }
 
     static func strings(_ values: [String]) -> JSON { .array(values.map(JSON.string)) }
+
+    /// Reads a value back that the device stored until it could send it.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Int.self) {
+            self = .integer(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .double(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([JSON].self) {
+            self = .array(value)
+        } else {
+            self = .object(try container.decode([String: JSON].self))
+        }
+    }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
@@ -57,6 +77,14 @@ enum Backend {
         return URL(string: text) ?? URL(string: "http://localhost:8300")!
     }()
 
+    /// How long a request waits for the server to say anything.
+    static let defaultTimeout: TimeInterval = 20
+    /// Changes and the sync wait less: without an answer the device goes on offline.
+    static let changeTimeout: TimeInterval = 10
+
+    /// Tests start the app with `--offline` to see it work without a server.
+    private static let isCutOff = ProcessInfo.processInfo.arguments.contains("--offline")
+
     static var server: URL {
         get { state.read { $0.server } ?? defaultServer }
         set { state.write { $0.server = newValue } }
@@ -95,8 +123,10 @@ enum Backend {
     }
 
     /// Reads an answer that is not wrapped in `data`.
-    static func getPlain<Value: Decodable & Sendable>(_ path: String, query: [String: String] = [:]) async throws -> Value {
-        try await decode(Value.self, from: perform("GET", path, query: query))
+    static func getPlain<Value: Decodable & Sendable>(
+        _ path: String, query: [String: String] = [:], timeout: TimeInterval = defaultTimeout
+    ) async throws -> Value {
+        try await decode(Value.self, from: perform("GET", path, query: query, timeout: timeout))
     }
 
     /// Sends a change and reads what the server made of it.
@@ -116,24 +146,44 @@ enum Backend {
         try await decode(Value.self, from: perform(method, path, body: body, server: server))
     }
 
-    /// Uploads one file as a form field.
-    static func upload(_ path: String, field: String, fileName: String, type: String, data: Data) async throws {
-        let boundary = "organizer-\(UUID().uuidString)"
-        var body = Data()
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"; filename=\"\(fileName)\"\r\n".utf8))
-        body.append(Data("Content-Type: \(type)\r\n\r\n".utf8))
-        body.append(data)
-        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-        var request = try request("POST", path)
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-        _ = try await load(request)
+    /// Sends a change under a key and hands back the raw answer.
+    ///
+    /// The server carries a change out once per key, however often it arrives; so a change whose
+    /// answer got lost can simply be sent again. With a photo the body goes up as a form, its
+    /// values as text fields next to the file.
+    static func deliver(
+        _ method: String, _ path: String, query: [String: String] = [:], body: Row = [:], key: String,
+        jpeg: Data? = nil
+    ) async throws -> Data {
+        var request = try request(method, path, query: query)
+        request.timeoutInterval = changeTimeout
+        request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
+        if let jpeg {
+            let boundary = "organizer-\(UUID().uuidString)"
+            var form = Data()
+            for (name, value) in body.sorted(by: { $0.key < $1.key }) {
+                guard case .string(let text) = value else { continue }
+                form.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(text)\r\n".utf8))
+            }
+            form.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo.jpg\"\r\n".utf8))
+            form.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+            form.append(jpeg)
+            form.append(Data("\r\n--\(boundary)--\r\n".utf8))
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.httpBody = form
+        } else if method != "GET" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        return try await load(request)
     }
 
     private static func perform(
-        _ method: String, _ path: String, query: [String: String] = [:], body: Row? = nil, server: URL? = nil
+        _ method: String, _ path: String, query: [String: String] = [:], body: Row? = nil, server: URL? = nil,
+        timeout: TimeInterval = defaultTimeout
     ) async throws -> Data {
         var request = try request(method, path, query: query, server: server)
+        request.timeoutInterval = timeout
         if let body, method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
@@ -152,7 +202,7 @@ enum Backend {
         guard let url = components.url else { throw BackendError.unreachable }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 20
+        request.timeoutInterval = defaultTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(Locale.preferredLanguages.prefix(3).joined(separator: ", "), forHTTPHeaderField: "Accept-Language")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -160,6 +210,7 @@ enum Backend {
     }
 
     private static func load(_ request: URLRequest) async throws -> Data {
+        if isCutOff { throw BackendError.unreachable }
         let data: Data
         let response: URLResponse
         do {

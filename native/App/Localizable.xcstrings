@@ -91,6 +91,36 @@
         }
       }
     },
+    "%lld Etiketten drucken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print %lld labels"
+          }
+        }
+      }
+    },
+    "%lld Etiketten für %lld Gegenstände": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld labels for %lld items"
+          }
+        }
+      }
+    },
+    "%lld Etiketten gedruckt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld labels printed"
+          }
+        }
+      }
+    },
     "%lld Fotos": {
       "localizations": {
         "en": {
@@ -211,12 +241,62 @@
         }
       }
     },
+    "%lld Änderungen haben den Server noch nicht erreicht und gehen beim Abmelden verloren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld changes have not reached the server yet and will be lost when you sign out."
+          }
+        }
+      }
+    },
+    "%lld Änderungen warten auf den Server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld changes are waiting for the server."
+          }
+        }
+      }
+    },
+    "%lld Änderungen werden übertragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending %lld changes"
+          }
+        }
+      }
+    },
+    "%lld Änderungen wurden nicht übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld changes were not applied"
+          }
+        }
+      }
+    },
     "1 Einladung wartet auf dich": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 invitation is waiting for you"
+          }
+        }
+      }
+    },
+    "1 Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo"
           }
         }
       }
@@ -247,6 +327,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 thing is not in its place right now."
+          }
+        }
+      }
+    },
+    "1 Änderung hat den Server noch nicht erreicht und geht beim Abmelden verloren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 change has not reached the server yet and will be lost when you sign out."
+          }
+        }
+      }
+    },
+    "1 Änderung wartet auf den Server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 change is waiting for the server."
+          }
+        }
+      }
+    },
+    "1 Änderung wird übertragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending 1 change"
+          }
+        }
+      }
+    },
+    "1 Änderung wurde nicht übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 change was not applied"
           }
         }
       }
@@ -287,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All %lld"
+          }
+        }
+      }
+    },
+    "Alle %lld Etiketten drucken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print all %lld labels"
           }
         }
       }
@@ -511,6 +641,16 @@
         }
       }
     },
+    "Band sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save tape"
+          }
+        }
+      }
+    },
     "Bearbeiten": {
       "localizations": {
         "en": {
@@ -641,12 +781,12 @@
         }
       }
     },
-    "Das Foto konnte nicht hochgeladen werden.": {
+    "Das Foto konnte nicht gespeichert werden.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The photo could not be uploaded."
+            "value": "The photo could not be saved."
           }
         }
       }
@@ -667,6 +807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The member could not be removed."
+          }
+        }
+      }
+    },
+    "Das Schlagwort konnte nicht angelegt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tag could not be created."
           }
         }
       }
@@ -701,6 +851,26 @@
         }
       }
     },
+    "Das letzte Etikett bleibt im Drucker, bis du weiterdruckst oder am Drucker schneidest. Der leere Vorlauf fällt dann nicht bei jedem Druck an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last label stays in the printer until you print again or cut at the printer. The blank lead is then not fed with every print."
+          }
+        }
+      }
+    },
+    "Das letzte Etikett steckt noch im Drucker.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last label is still in the printer."
+          }
+        }
+      }
+    },
     "Das sind die letzten Stücke. Der Gegenstand bleibt als leer an seinem Platz.": {
       "localizations": {
         "en": {
@@ -717,6 +887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "These are the last pieces. The item then leaves the lists."
+          }
+        }
+      }
+    },
+    "Das war die letzte Nummer, die die App für neue Etiketten vorrätig hatte. Weitere Schränke, Kisten und Gegenstände kannst du erst anlegen, wenn die App den Server wieder erreicht. Neue Nummern holt sie sich dann von selbst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That was the last number the app had in reserve for new labels. You can create more cabinets, boxes and items once the app reaches the server again. It then fetches new numbers by itself."
           }
         }
       }
@@ -891,6 +1071,26 @@
         }
       }
     },
+    "Der Vorrat an Nummern für neue Etiketten ist aufgebraucht. Neues anlegen geht erst wieder, wenn die App den Server erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reserve of numbers for new labels is used up. Creating new things works again once the app reaches the server."
+          }
+        }
+      }
+    },
+    "Der Vorrat an Nummern für neue Etiketten ist aufgebraucht. Sobald die App den Server wieder erreicht, holt sie sich neue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reserve of numbers for new labels is used up. The app fetches new ones as soon as it reaches the server again."
+          }
+        }
+      }
+    },
     "Die Abdeckung des Druckers ist offen.": {
       "localizations": {
         "en": {
@@ -977,6 +1177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The setting could not be saved."
+          }
+        }
+      }
+    },
+    "Die Kategorie konnte nicht angelegt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The category could not be created."
           }
         }
       }
@@ -1121,6 +1331,16 @@
         }
       }
     },
+    "Drucke %lld Etiketten auf %lld-mm-Band …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Printing %lld labels on %lld mm tape…"
+          }
+        }
+      }
+    },
     "Drucke auf %lld-mm-Band …": {
       "localizations": {
         "en": {
@@ -1157,6 +1377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You could not leave the household."
+          }
+        }
+      }
+    },
+    "Du siehst den Stand vom letzten Abgleich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You see what the app fetched last."
           }
         }
       }
@@ -1231,6 +1461,16 @@
         }
       }
     },
+    "Einstellungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        }
+      }
+    },
     "Endgültig löschen": {
       "localizations": {
         "en": {
@@ -1267,6 +1507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disposed of"
+          }
+        }
+      }
+    },
+    "Erlaube Organizer die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Organizer to use the camera in Settings, or type the code from the label below."
           }
         }
       }
@@ -1351,6 +1601,16 @@
         }
       }
     },
+    "Foto entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove photo"
+          }
+        }
+      }
+    },
     "Foto hinzufügen": {
       "localizations": {
         "en": {
@@ -1377,6 +1637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete photo?"
+          }
+        }
+      }
+    },
+    "Frei wählbare Stichworte quer zu den Kategorien, etwa „Winter“ oder „Camping“. Die Suche findet Gegenstände auch darüber.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free keywords across the categories, such as “winter” or “camping”. The search finds items by them as well."
           }
         }
       }
@@ -1641,16 +1911,6 @@
         }
       }
     },
-    "In %@ legen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Put into %@"
-          }
-        }
-      }
-    },
     "In der Kiste sind %lld Kisten und %lld Gegenstände.": {
       "localizations": {
         "en": {
@@ -1781,6 +2041,16 @@
         }
       }
     },
+    "Kein Zugriff auf die Kamera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No access to the camera"
+          }
+        }
+      }
+    },
     "Keine Kamera verfügbar": {
       "localizations": {
         "en": {
@@ -1797,6 +2067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No category"
+          }
+        }
+      }
+    },
+    "Keine Nummern mehr für neue Etiketten: Neues anlegen geht erst wieder mit Verbindung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No numbers left for new labels: creating new things needs a connection again."
           }
         }
       }
@@ -2071,6 +2351,16 @@
         }
       }
     },
+    "Name der Kiste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name of the box"
+          }
+        }
+      }
+    },
     "Name des Gegenstands": {
       "localizations": {
         "en": {
@@ -2081,12 +2371,32 @@
         }
       }
     },
+    "Name des Schranks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name of the cabinet"
+          }
+        }
+      }
+    },
     "Nein": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No"
+          }
+        }
+      }
+    },
+    "Neu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
           }
         }
       }
@@ -2121,12 +2431,12 @@
         }
       }
     },
-    "Neue Kiste": {
+    "Neue Kategorie …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New box"
+            "value": "New category…"
           }
         }
       }
@@ -2141,16 +2451,6 @@
         }
       }
     },
-    "Neuer Schrank": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New cabinet"
-          }
-        }
-      }
-    },
     "Neues Schlagwort": {
       "localizations": {
         "en": {
@@ -2161,12 +2461,42 @@
         }
       }
     },
+    "Nicht übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied"
+          }
+        }
+      }
+    },
     "Nichts ausgeblendet": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Nothing hidden"
+          }
+        }
+      }
+    },
+    "Noch %lld Nummern für neue Etiketten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld numbers left for new labels."
+          }
+        }
+      }
+    },
+    "Noch 1 Nummer für ein neues Etikett.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 number left for a new label."
           }
         }
       }
@@ -2261,6 +2591,36 @@
         }
       }
     },
+    "Offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        }
+      }
+    },
+    "Offline: Der Vorrat an Nummern reicht noch für %lld neue Etiketten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline: the reserve of numbers lasts for %lld more new labels."
+          }
+        }
+      }
+    },
+    "Offline: Der Vorrat an Nummern reicht noch für 1 neues Etikett.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline: the reserve of numbers lasts for 1 more new label."
+          }
+        }
+      }
+    },
     "Ohne festen Ort": {
       "localizations": {
         "en": {
@@ -2291,12 +2651,12 @@
         }
       }
     },
-    "Ort wählen": {
+    "Ort scannen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose place"
+            "value": "Scan place"
           }
         }
       }
@@ -2551,6 +2911,16 @@
         }
       }
     },
+    "Tippen, um zu sehen, welche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to see which"
+          }
+        }
+      }
+    },
     "Unter dieser Adresse antwortet kein Organizer-Server.": {
       "localizations": {
         "en": {
@@ -2667,6 +3037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume"
+          }
+        }
+      }
+    },
+    "Vorrat an Nummern aufgebraucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reserve of numbers used up"
           }
         }
       }
@@ -3097,6 +3477,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apply"
+          }
+        }
+      }
+    },
+    "„%@“ liegt jetzt ohne festen Ort: Der Ort wurde inzwischen gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” now has no fixed place: its place was deleted in the meantime."
+          }
+        }
+      }
+    },
+    "„%@“: Die Änderung wurde nicht übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”: the change was not applied."
           }
         }
       }

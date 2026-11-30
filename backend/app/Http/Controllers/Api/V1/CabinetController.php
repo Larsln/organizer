@@ -33,10 +33,12 @@ class CabinetController extends Controller
     public function store(Request $request, Household $household): CabinetResource
     {
         $data = $this->validated($request, true);
+        $chosen = $this->chosen($request, 'cabinets', numbered: true);
 
-        $cabinet = DB::transaction(function () use ($household, $data) {
+        $cabinet = DB::transaction(function () use ($request, $household, $data, $chosen) {
             $cabinet = $household->cabinets()->create([
-                'number' => $household->nextNumber(),
+                ...(isset($chosen['id']) ? ['id' => $chosen['id']] : []),
+                'number' => $household->numberFor($request->user(), $chosen['number'] ?? null),
                 'title' => $data['title'],
                 'description' => $data['description'] ?? '',
                 'location' => $data['location'] ?? '',

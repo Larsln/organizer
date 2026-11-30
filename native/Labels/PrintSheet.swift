@@ -1,14 +1,37 @@
 import SwiftUI
 import UIKit
 
-/// Prints one label on a Brother label printer.
+/// Prints labels on a Brother label printer: one label once or several times, or the labels of
+/// several things in one go.
 ///
 /// Shows the label in the chosen format. On "print" it connects to the remembered printer (or
-/// searches for one), reads which tape is loaded, draws the label for that tape and prints it.
+/// searches for one), reads which tape is loaded, draws the labels for that tape and prints
+/// them as one job, because every job of its own costs a piece of blank tape.
 struct PrintSheet: View {
-    let content: LabelContent
+    /// What is printed, and how often each. With one entry the number can be changed here.
+    private let batch: [(content: LabelContent, copies: Int)]
     /// Items remember their own format and start without the title.
     let isItem: Bool
+
+    /// Starts with as many labels as asked for: an item of three pieces needs three.
+    init(content: LabelContent, isItem: Bool, copies: Int = 1) {
+        self.init(batch: [(content, copies)], isItem: isItem)
+    }
+
+    /// The labels of several things, printed together.
+    init(batch: [(content: LabelContent, copies: Int)], isItem: Bool) {
+        self.batch = batch
+        self.isItem = isItem
+        _copies = State(initialValue: min(max(batch.first?.copies ?? 1, 1), Self.mostCopies))
+    }
+
+    /// The label the sheet shows.
+    private var content: LabelContent { batch[0].content }
+
+    /// How many labels come out of the printer.
+    private var total: Int { batch.count == 1 ? copies : batch.reduce(0) { $0 + max(1, $1.copies) } }
+
+    private static let mostCopies = 50
 
     @Environment(\.dismiss) private var dismiss
 
@@ -22,6 +45,9 @@ struct PrintSheet: View {
     @State private var tapeMm = 24
     @State private var preview: UIImage?
     @State private var printer: LabelPrinter?
+    @State private var copies: Int
+    /// Leaves the last label in the printer, so the next job needs no blank lead.
+    @AppStorage("brother_keep_last_label") private var keepsLast = false
 
     private var formatKey: String { isItem ? "brother_format_item" : "brother_format_container" }
 
@@ -57,6 +83,32 @@ struct PrintSheet: View {
                 .pickerStyle(.segmented)
                 .disabled(isBusy)
 
+                if batch.count == 1 {
+                    Stepper(value: $copies, in: 1...Self.mostCopies) {
+                        HStack {
+                            Text("Anzahl")
+                            Spacer()
+                            Text("\(copies)").fontWeight(.semibold).monospacedDigit()
+                                .contentTransition(.numericText())
+                                .accessibilityIdentifier("print-copies")
+                        }
+                    }
+                    .disabled(isBusy)
+                } else {
+                    Text("\(total) Etiketten für \(batch.count) Gegenstände")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Toggle(isOn: $keepsLast) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Band sparen")
+                        Text("Das letzte Etikett bleibt im Drucker, bis du weiterdruckst oder am Drucker schneidest. Der leere Vorlauf fällt dann nicht bei jedem Druck an.")
+                            .font(.footnote).foregroundStyle(.inkMuted)
+                    }
+                }
+                .disabled(isBusy)
+                .accessibilityIdentifier("print-save-tape")
+
                 status
 
                 actions
@@ -82,9 +134,15 @@ struct PrintSheet: View {
         case .connecting(let name):
             progress("Verbinde mit \(name) …")
         case .printing(let mm):
-            progress("Drucke auf \(mm)-mm-Band …")
+            progress(total > 1 ? "Drucke \(total) Etiketten auf \(mm)-mm-Band …" : "Drucke auf \(mm)-mm-Band …")
         case .done:
-            Label("Etikett gedruckt", systemImage: "checkmark.circle.fill").foregroundStyle(.herb)
+            VStack(alignment: .leading, spacing: 4) {
+                Label(total > 1 ? "\(total) Etiketten gedruckt" : "Etikett gedruckt", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.herb)
+                if keepsLast {
+                    Text("Das letzte Etikett steckt noch im Drucker.").font(.subheadline).foregroundStyle(.inkMuted)
+                }
+            }
         case .notFound:
             Label("Kein Brother-Drucker gefunden. Schalte den Drucker ein und kopple ihn per Bluetooth.",
                   systemImage: "printer.dotmatrix").foregroundStyle(.inkMuted)
@@ -109,7 +167,9 @@ struct PrintSheet: View {
     @ViewBuilder private var actions: some View {
         switch phase {
         case .ready:
-            Button("Drucken", systemImage: "printer", action: start).buttonStyle(.primary)
+            Button(total > 1 ? "\(total) Etiketten drucken" : "Drucken", systemImage: "printer", action: start)
+                .buttonStyle(.primary)
+                .accessibilityIdentifier("print-submit")
             Button("Über AirDrop oder AirPrint …", action: printWithSystem)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity)
@@ -179,17 +239,17 @@ struct PrintSheet: View {
             do {
                 let state = try await BrotherPrinter.shared.state(of: target)
                 tapeMm = state.tapeMm
-                guard let image = LabelRenderer.render(content, tapeMm: state.tapeMm, format: format) else {
-                    throw PrintFailure.other
-                }
-                preview = UIImage(cgImage: image)
+                let pages = pages(tapeMm: state.tapeMm)
+                guard let first = pages.first, pages.count == batch.count else { throw PrintFailure.other }
+                preview = UIImage(cgImage: first.image)
                 phase = .printing(state.tapeMm)
-                try await BrotherPrinter.shared.print(image, on: target)
+                try await BrotherPrinter.shared.print(pages, keepingLastInPrinter: keepsLast, on: target)
                 BrotherPrinter.shared.remember(target)
                 UserDefaults.standard.set(format.rawValue, forKey: formatKey)
                 UserDefaults.standard.set(state.tapeMm, forKey: "brother_tape_mm")
                 phase = .done
-                try? await Task.sleep(for: .seconds(1.1))
+                // Longer when a label stays inside: that is worth reading.
+                try? await Task.sleep(for: .seconds(keepsLast ? 3 : 1.1))
                 dismiss()
             } catch let failure as PrintFailure {
                 phase = .failed(failure)
@@ -199,15 +259,25 @@ struct PrintSheet: View {
         }
     }
 
-    /// Hands the label to the system's print dialog, for any other printer.
+    /// Every label of the batch, drawn for the tape, with how often it is wanted.
+    private func pages(tapeMm: Int) -> [LabelPage] {
+        batch.compactMap { entry in
+            LabelRenderer.render(entry.content, tapeMm: tapeMm, format: format).map {
+                LabelPage(image: $0, copies: batch.count == 1 ? copies : max(1, entry.copies))
+            }
+        }
+    }
+
+    /// Hands the labels to the system's print dialog, for any other printer.
     private func printWithSystem() {
-        guard let image = LabelRenderer.render(content, tapeMm: 36, format: format) else { return }
+        let pages = pages(tapeMm: 36)
+        guard !pages.isEmpty else { return }
         let controller = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
         info.outputType = .grayscale
         info.jobName = content.title.isEmpty ? content.code : content.title
         controller.printInfo = info
-        controller.printingItem = UIImage(cgImage: image)
+        controller.printingItems = pages.flatMap { Array(repeating: UIImage(cgImage: $0.image), count: $0.copies) }
         controller.present(animated: true)
     }
 

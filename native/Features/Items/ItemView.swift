@@ -119,7 +119,7 @@ struct ItemView: View {
                         try await InventoryAPI.addPhoto(item: item.id, jpeg: data)
                         await load()
                     } catch {
-                        failure = String(localized: "Das Foto konnte nicht hochgeladen werden.")
+                        failure = String(localized: "Das Foto konnte nicht gespeichert werden.")
                     }
                 }
             }
@@ -168,13 +168,9 @@ struct ItemView: View {
                     ScrollView(.horizontal) {
                         HStack(spacing: 10) {
                             ForEach(photos) { photo in
-                                AsyncImage(url: photo.url) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    Color.sunken
-                                }
-                                .frame(width: photos.count == 1 ? 340 : 220, height: 220)
-                                .clipShape(.card)
+                                PhotoView(photo: photo)
+                                    .frame(width: photos.count == 1 ? 340 : 220, height: 220)
+                                    .clipShape(.card)
                                 .contextMenu {
                                     Button("Foto löschen", systemImage: "trash", role: .destructive) { photoToDelete = photo }
                                 }
@@ -234,7 +230,10 @@ struct ItemView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .refreshable { await load() }
+        .refreshable {
+            await session.refresh()
+            await load()
+        }
     }
 
     private func load() async {
@@ -254,8 +253,9 @@ struct ItemView: View {
         values = (try? await FieldsAPI.values(item: itemId)) ?? []
         let used = Set(values.map(\.field.id))
         suggested = ((try? await FieldsAPI.categoryFields(item: itemId)) ?? []).filter { !used.contains($0.id) }
-        history = (try? await StockAPI.history(item: itemId)) ?? []
         photos = (try? await InventoryAPI.photos(item: itemId)) ?? []
+        // Last: the history is the one thing here that asks the server.
+        history = (try? await StockAPI.history(item: itemId)) ?? []
     }
 
     private func changeStock(by amount: Int) {

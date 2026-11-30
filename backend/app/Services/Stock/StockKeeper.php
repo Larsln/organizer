@@ -28,13 +28,14 @@ final class StockKeeper
     /**
      * Creates an item with its first pieces at a place.
      *
-     * @param  array{title: string, description?: ?string, external_barcode?: ?string, hide_when_empty?: ?bool}  $attributes
+     * @param  array{number: int, title: string, id?: string, description?: ?string, external_barcode?: ?string, hide_when_empty?: ?bool}  $attributes
      */
     public function createItem(Household $household, array $attributes, int $quantity, Place $place): Item
     {
         return DB::transaction(function () use ($household, $attributes, $quantity, $place) {
             $item = $household->items()->create([
-                'number' => $household->nextNumber(),
+                ...(isset($attributes['id']) ? ['id' => $attributes['id']] : []),
+                'number' => $attributes['number'],
                 'title' => $attributes['title'],
                 'description' => $attributes['description'] ?? '',
                 'external_barcode' => $attributes['external_barcode'] ?? '',
@@ -106,8 +107,9 @@ final class StockKeeper
         User $user,
         ?RemovalReason $reason = null,
         string $note = '',
+        ?string $id = null,
     ): Removal {
-        return DB::transaction(function () use ($item, $quantity, $location, $user, $reason, $note) {
+        return DB::transaction(function () use ($item, $quantity, $location, $user, $reason, $note, $id) {
             $location ??= $item->locations()->first();
             $location = $location === null ? null : ItemLocation::query()->lockForUpdate()->find($location->id);
             $place = $location === null ? new Place : Place::of($location);
@@ -118,6 +120,7 @@ final class StockKeeper
             }
 
             $removal = $item->removals()->create([
+                ...($id === null ? [] : ['id' => $id]),
                 ...$place->columns(),
                 'user_id' => $user->id,
                 'quantity' => $quantity,

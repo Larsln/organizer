@@ -3,11 +3,12 @@ import SwiftUI
 
 /// Creates items, one after the other.
 ///
-/// The name is the only thing that has to be typed. Everything else is one tap on a chip below
-/// it: number, photo, category, best-before date, note, product code and place. A chip that is
-/// set shows its value, so the row of chips is also the summary of what will be saved. After
-/// "add" the sheet stays open for the next item; category and place carry over, because things
-/// that are put away together usually share them.
+/// The name is the only thing that has to be typed. Where the item goes has a row of its own
+/// right below it. Everything else is one tap on a chip: number, category, photo, best-before
+/// date, note and product code. A chip that is set shows its value, so the chips are also the
+/// summary of what will be saved; they wrap, so all of them show without scrolling. After "add"
+/// the sheet stays open for the next item; category and place carry over, because things that
+/// are put away together usually share them.
 struct QuickAddSheet: View {
     /// Where the items go; a loose place with no name lets the person choose in the sheet.
     @State var place: Place
@@ -34,7 +35,11 @@ struct QuickAddSheet: View {
     @State private var isTakingPhoto = false
     @State private var isScanningBarcode = false
     @State private var isChoosingPlace = false
+    @State private var isScanningPlace = false
+    @State private var isAddingCategory = false
     @State private var labelToPrint: Item?
+    @State private var isPrintingAll = false
+    @State private var numbersUsedUp = false
     @FocusState private var nameFocused: Bool
 
     init(place: Place = .loose, placeName: String? = nil, onChange: @escaping () -> Void) {
@@ -43,13 +48,15 @@ struct QuickAddSheet: View {
         self.onChange = onChange
     }
 
-    private var canAdd: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving }
+    private var canAdd: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving && !session.sync.isOutOfNumbers
+    }
 
     var body: some View {
         FittedSheet {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(placeName.map { String(localized: "In \($0) legen") } ?? String(localized: "Gegenstand anlegen"))
+                    Text("Gegenstand anlegen")
                         .brandFont(size: 24, relativeTo: .title2).foregroundStyle(.ink).lineLimit(1)
                     Spacer()
                     Button("Fertig") { dismiss() }
@@ -66,27 +73,22 @@ struct QuickAddSheet: View {
                     .accessibilityIdentifier("quickadd-name")
                     .fieldStyle()
 
+                PlaceRow(name: placeName, onScan: { isScanningPlace = true }) { isChoosingPlace = true }
+                    .accessibilityIdentifier("quickadd-place")
+
                 // Everything optional: one chip each, showing its value once set.
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        quantityChip
-                        chip("camera", photos.isEmpty ? String(localized: "Foto") : String(localized: "\(photos.count) Fotos"),
-                             isSet: !photos.isEmpty, clear: { photos.removeAll() }) { isTakingPhoto = true }
-                        categoryChip
-                        chip("calendar", bestBefore.map { String(localized: "bis \($0.formatted(date: .numeric, time: .omitted))") }
-                                ?? String(localized: "Haltbar bis"),
-                             isSet: bestBefore != nil, clear: { bestBefore = nil }) { isPickingDate = true }
-                        chip("text.alignleft", String(localized: "Notiz"), isSet: showsNote,
-                             clear: { showsNote = false; note = "" }) { showsNote = true }
-                        chip("barcode.viewfinder", barcode ?? String(localized: "Produktcode"), isSet: barcode != nil,
-                             clear: { barcode = nil }) { isScanningBarcode = true }
-                        chip("mappin.and.ellipse", placeName ?? String(localized: "Ort wählen"), isSet: placeName != nil,
-                             clear: nil) { isChoosingPlace = true }
-                    }
-                    .padding(.horizontal, 24)
+                FlowLayout(spacing: 8) {
+                    quantityChip
+                    categoryChip
+                    chip("camera", photoLabel, isSet: !photos.isEmpty, clear: nil) { isTakingPhoto = true }
+                    chip("calendar", bestBefore.map { String(localized: "bis \($0.formatted(date: .numeric, time: .omitted))") }
+                            ?? String(localized: "Haltbar bis"),
+                         isSet: bestBefore != nil, clear: { bestBefore = nil }) { isPickingDate = true }
+                    chip("text.alignleft", String(localized: "Notiz"), isSet: showsNote,
+                         clear: { showsNote = false; note = "" }) { showsNote = true }
+                    chip("barcode.viewfinder", barcode ?? String(localized: "Produktcode"), isSet: barcode != nil,
+                         clear: { barcode = nil }) { isScanningBarcode = true }
                 }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, -24)
 
                 if showsNote {
                     TextField("Notiz", text: $note, axis: .vertical).lineLimit(1...3).fieldStyle()
@@ -94,6 +96,7 @@ struct QuickAddSheet: View {
                 if let failure {
                     Text(failure).font(.subheadline).foregroundStyle(.danger)
                 }
+                NumbersNote()
 
                 Button(action: add) {
                     if isSaving { ProgressView().tint(.onAccent) } else { Text("Hinzufügen") }
@@ -104,6 +107,15 @@ struct QuickAddSheet: View {
 
                 if !added.isEmpty {
                     Divider()
+                    if added.count > 1 {
+                        // One print job for everything: the printer wastes a piece of tape per job.
+                        Button("Alle \(added.reduce(0) { $0 + max(1, $1.quantity) }) Etiketten drucken", systemImage: "printer") {
+                            isPrintingAll = true
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 36)
+                        .accessibilityIdentifier("quickadd-print-all")
+                    }
                     ForEach(added.prefix(4)) { item in
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark").foregroundStyle(.accent)
@@ -113,22 +125,31 @@ struct QuickAddSheet: View {
                             Button("Etikett drucken", systemImage: "printer") { labelToPrint = item }
                                 .labelStyle(.iconOnly)
                                 .frame(width: 44, height: 44)
+                                .accessibilityIdentifier("quickadd-print-\(item.title)")
                         }
                     }
                 }
             }
         }
         .onAppear { nameFocused = true }
+        .newCategoryPrompt(isPresented: $isAddingCategory) { category = $0 }
+        .numbersUsedUpAlert(isPresented: $numbersUsedUp)
         .sheet(isPresented: $isPickingDate) {
             DatePickerSheet(title: String(localized: "Haltbar bis"), date: bestBefore ?? .now) { bestBefore = $0 }
         }
         .sheet(isPresented: $isTakingPhoto) {
-            PhotoSourceSheet { data in photos.append(data) }
+            PhotoSourceSheet(pictures: photos, onRemove: { photos.remove(at: $0) }) { data in photos.append(data) }
         }
         .sheet(isPresented: $isScanningBarcode) {
             ScanSheet(title: String(localized: "Produktcode scannen")) { text in
                 barcode = text
                 return true
+            }
+        }
+        .sheet(isPresented: $isScanningPlace) {
+            PlaceScanSheet(current: place) { target, label in
+                place = target
+                placeName = label
             }
         }
         .sheet(isPresented: $isChoosingPlace) {
@@ -137,8 +158,27 @@ struct QuickAddSheet: View {
                 placeName = target.label
             }
         }
+        .sheet(isPresented: $isPrintingAll) {
+            // In the order the things were put away.
+            PrintSheet(
+                batch: added.reversed().map {
+                    (LabelContent(data: $0.entityCode.text, code: $0.code, title: $0.title), $0.quantity)
+                },
+                isItem: true)
+        }
         .sheet(item: $labelToPrint) { item in
-            PrintSheet(content: LabelContent(data: item.entityCode.text, code: item.code, title: item.title), isItem: true)
+            // Just put away: every piece still needs its label.
+            PrintSheet(
+                content: LabelContent(data: item.entityCode.text, code: item.code, title: item.title), isItem: true,
+                copies: item.quantity)
+        }
+    }
+
+    private var photoLabel: String {
+        switch photos.count {
+        case 0: String(localized: "Foto")
+        case 1: String(localized: "1 Foto")
+        default: String(localized: "\(photos.count) Fotos")
         }
     }
 
@@ -157,15 +197,19 @@ struct QuickAddSheet: View {
 
     private var categoryChip: some View {
         Menu {
+            // First, so it shows without scrolling however many categories there are.
+            Section {
+                Button("Neue Kategorie …", systemImage: "plus") { isAddingCategory = true }
+                if category != nil {
+                    Button("Keine Kategorie", systemImage: "xmark", role: .destructive) { category = nil }
+                }
+            }
             Picker("Kategorie", selection: $category) {
                 ForEach(session.categories) { entry in
                     Text(entry.name).tag(String?.some(entry.name))
                 }
             }
             .pickerStyle(.inline)
-            if category != nil {
-                Button("Keine Kategorie", systemImage: "xmark", role: .destructive) { category = nil }
-            }
         } label: {
             Label(category ?? String(localized: "Kategorie"), systemImage: "square.grid.2x2")
                 .padding(.horizontal, 14)
@@ -194,7 +238,7 @@ struct QuickAddSheet: View {
 
     private func add() {
         let title = name.trimmingCharacters(in: .whitespaces)
-        guard !title.isEmpty, !isSaving, let household = session.household else { return }
+        guard !title.isEmpty, canAdd, let household = session.household else { return }
         isSaving = true
         failure = nil
         Task {
@@ -229,7 +273,13 @@ struct QuickAddSheet: View {
                     ? String(localized: "Angelegt, aber Foto oder Haltbarkeit konnten nicht gespeichert werden.") : nil
                 session.touch()
                 onChange()
-                nameFocused = true
+                if await LocalStore.shared.status.isOutOfNumbers {
+                    numbersUsedUp = true
+                } else {
+                    nameFocused = true
+                }
+            } catch OfflineError.outOfNumbers {
+                failure = NumbersMessage.usedUp
             } catch {
                 failure = String(localized: "Der Gegenstand konnte nicht angelegt werden.")
             }
@@ -270,7 +320,12 @@ struct DatePickerSheet: View {
 }
 
 /// Asks whether a photo comes from the camera or the library and hands back a JPEG.
+///
+/// Photos that were already chosen show small above the buttons, each with a button that takes
+/// it out again.
 struct PhotoSourceSheet: View {
+    var pictures: [Data] = []
+    var onRemove: (Int) -> Void = { _ in }
     let onPhoto: (Data) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -281,6 +336,20 @@ struct PhotoSourceSheet: View {
         FittedSheet {
             VStack(spacing: 12) {
                 SheetHeader(title: String(localized: "Foto hinzufügen"))
+                if !pictures.isEmpty {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 10) {
+                            ForEach(Array(pictures.enumerated()), id: \.offset) { index, data in
+                                PhotoThumbnail(data: data) { onRemove(index) }
+                                    .accessibilityIdentifier("photo-chosen-\(index)")
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 8)
+                    }
+                    .scrollIndicators(.hidden)
+                    .padding(.horizontal, -24)
+                }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Foto aufnehmen", systemImage: "camera") { showsCamera = true }
                         .buttonStyle(.primary)
@@ -309,6 +378,42 @@ struct PhotoSourceSheet: View {
             }
             .ignoresSafeArea()
         }
+    }
+}
+
+/// A chosen photo, small, with a button that takes it out again.
+struct PhotoThumbnail: View {
+    let data: Data
+    let onRemove: () -> Void
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color.sunken
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+            }
+            .frame(width: 84, height: 84)
+            .clipShape(.rect(cornerRadius: 14, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.65), in: .circle)
+                }
+                .buttonStyle(.plain)
+                // The finger needs more than the mark shows.
+                .frame(width: 44, height: 44, alignment: .topTrailing)
+                .contentShape(.rect)
+                .offset(x: 8, y: -8)
+                .accessibilityLabel("Foto entfernen")
+            }
+            .task(id: data) {
+                // Scaled down off the main thread; the photos are as large as they go up.
+                image = await Task.detached { UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 252, height: 252)) }.value
+            }
     }
 }
 

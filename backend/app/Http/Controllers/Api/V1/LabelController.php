@@ -25,7 +25,7 @@ class LabelController extends Controller
 
     public function storeCategory(Request $request, Household $household): LabelResource
     {
-        return $this->store($request, $household->categories());
+        return $this->store($request, $household->categories(), 'categories');
     }
 
     /**
@@ -45,7 +45,7 @@ class LabelController extends Controller
 
     public function storeTag(Request $request, Household $household): LabelResource
     {
-        return $this->store($request, $household->tags());
+        return $this->store($request, $household->tags(), 'tags');
     }
 
     public function destroyTag(Tag $tag): Response
@@ -60,14 +60,15 @@ class LabelController extends Controller
      *
      * @throws ValidationException
      */
-    private function store(Request $request, HasMany $labels): LabelResource
+    private function store(Request $request, HasMany $labels, string $table): LabelResource
     {
         $name = trim($request->validate(['name' => ['required', 'string', 'max:100']])['name']);
+        $chosen = $this->chosen($request, $table);
 
         if ((clone $labels)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->exists()) {
             throw ValidationException::withMessages(['name' => __('households.name_taken')]);
         }
 
-        return new LabelResource($labels->create(['name' => $name]));
+        return new LabelResource($labels->create([...$chosen, 'name' => $name]));
     }
 }

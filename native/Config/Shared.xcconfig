@@ -9,7 +9,7 @@ APP_BUNDLE_ID = de.larsln.organizer.native
 
 DEVELOPMENT_TEAM = X3632YXR5X
 
-MARKETING_VERSION = 0.4.0
+MARKETING_VERSION = 0.6.0
 CURRENT_PROJECT_VERSION = 1
 
 // The Organizer server the app offers at sign-in; people can name another

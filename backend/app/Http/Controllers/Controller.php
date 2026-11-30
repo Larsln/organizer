@@ -27,6 +27,21 @@ abstract class Controller
     }
 
     /**
+     * What a device may choose itself for a new thing, so it can create it
+     * without a connection and send it later: the id, and for things with a
+     * label a number its person reserved.
+     *
+     * @return array{id?: string, number?: int}
+     */
+    protected function chosen(Request $request, string $table, bool $numbered = false): array
+    {
+        return $request->validate([
+            'id' => ['sometimes', 'uuid', Rule::unique($table, 'id')],
+            ...($numbered ? ['number' => ['sometimes', 'integer', 'min:1']] : []),
+        ]);
+    }
+
+    /**
      * Only people who manage the household may do this.
      */
     protected function requireManager(Request $request, Household $household): void

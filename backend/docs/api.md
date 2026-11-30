@@ -96,8 +96,33 @@ first place) and, in a list by place, `place_quantity`.
 | `GET items/{id}/fields` | `{values: […], wanted: […]}`: the item's values and what its categories ask for |
 | `PUT items/{id}/fields/{field}` | `value` |
 | `DELETE items/{id}/fields/{field}` | |
-| `PUT items/{id}/best-before` | `date` (`YYYY-MM-DD`), `field_name`: defines the expiry property on first use |
+| `PUT items/{id}/best-before` | `date` (`YYYY-MM-DD`), `field_name`, optional `field_id`: defines the expiry property on first use, under that name and id |
 | `GET households/{id}/expiring?days=30` | Items whose date is past or near, soonest first |
 | `GET items/{id}/photos` | Each with a `url` that works without a token for a few hours |
 | `POST items/{id}/photos` | Multipart, field `photo` (JPEG, PNG, HEIC or WebP, up to 15 MB) |
 | `DELETE photos/{id}` | |
+
+## Working offline
+
+A client can keep a copy of a household, change it without a connection and
+send the changes later. Three things make that safe.
+
+| Route | |
+| --- | --- |
+| `GET households/{id}/snapshot` | The whole household in one answer: `household`, `cabinets`, `boxes`, `items`, `locations`, `removals`, `box_removals`, `categories`, `tags`, `fields`, `values` (`item_id`, `field_id` and the value), `category_fields` (`category`, `field_id`), `photos`. The history of items is not part of it. |
+| `POST households/{id}/numbers` | `count` (1 to 200) → `{first, last}`: label numbers set aside for the person who asks. Nobody else gets them. |
+
+**Ids and numbers chosen by the client.** Every route that creates something
+takes an optional `id` (a UUID): cabinets, boxes, items, categories, tags,
+properties, photos, and `take-out` for the removal it records. Later changes
+can then name the thing before the server has answered. Cabinets, boxes and
+items also take a `number`; it has to be one the person reserved and that no
+thing uses yet, otherwise the answer is `422`. Without `id` and `number` the
+server chooses, as before.
+
+**Changes that arrive twice.** A change (anything but `GET`) may carry an
+`Idempotency-Key` header of up to 64 characters. The server carries a change
+out once per person and key: a key that already went through is answered with
+`204` and the header `Idempotent-Replay: true`, and changes nothing. A change
+that was refused did not use up its key. A client that lost the connection in
+the middle of a request simply sends it again.

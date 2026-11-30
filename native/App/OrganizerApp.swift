@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct OrganizerApp: App {
     @State private var session = Session()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         BrandFont.applyToNavigationTitles()
@@ -17,6 +18,10 @@ struct OrganizerApp: App {
                 // follow its own appearance setting.
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--dark") ? .dark : nil)
                 .task { await session.start() }
+        }
+        // Back in front: send what waited and fetch what others changed meanwhile.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { Task { await session.refresh() } }
         }
     }
 }

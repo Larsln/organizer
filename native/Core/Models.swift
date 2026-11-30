@@ -4,13 +4,13 @@ import Foundation
 
 // MARK: - Households
 
-struct Account: Decodable, Hashable, Sendable {
+struct Account: Codable, Hashable, Sendable {
     let id: Int
     let name: String
     let email: String
 }
 
-struct Household: Decodable, Identifiable, Hashable, Sendable {
+struct Household: Codable, Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     /// What the signed-in person is in this household: owner, admin or member.
@@ -53,7 +53,7 @@ struct Invitation: Decodable, Identifiable, Hashable, Sendable {
 
 // MARK: - Places
 
-struct Cabinet: Decodable, Identifiable, Hashable, Sendable {
+struct Cabinet: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
     /// The number on the label; cabinets, boxes and items of a household share one counter.
@@ -69,7 +69,7 @@ struct Cabinet: Decodable, Identifiable, Hashable, Sendable {
     var entityCode: EntityCode { EntityCode(kind: .cabinet, number: containerNumber) }
 }
 
-struct Box: Decodable, Identifiable, Hashable, Sendable {
+struct Box: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
     let number: Int
@@ -90,7 +90,7 @@ struct Box: Decodable, Identifiable, Hashable, Sendable {
 
 // MARK: - Items
 
-struct Item: Decodable, Identifiable, Hashable, Sendable {
+struct Item: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
     let itemNumber: Int
@@ -123,12 +123,12 @@ struct Item: Decodable, Identifiable, Hashable, Sendable {
 }
 
 /// One place an item lies at, with the number of pieces there.
-struct ItemLocation: Decodable, Identifiable, Hashable, Sendable {
+struct ItemLocation: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let itemId: String
     var quantity: Int
-    let cabinetId: String?
-    let boxId: String?
+    var cabinetId: String?
+    var boxId: String?
     let placeTitle: String?
     let placeNumber: Int?
 
@@ -147,7 +147,7 @@ struct ItemPhoto: Decodable, Identifiable, Hashable, Sendable {
     let url: URL?
 }
 
-struct LabelEntry: Decodable, Identifiable, Hashable, Sendable {
+struct LabelEntry: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
     let name: String
@@ -156,15 +156,15 @@ struct LabelEntry: Decodable, Identifiable, Hashable, Sendable {
 // MARK: - Taking out and putting back
 
 /// Pieces of an item that are out right now and expected back.
-struct ActiveRemoval: Decodable, Identifiable, Hashable, Sendable {
+struct ActiveRemoval: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let itemId: String
     let householdId: String
-    let quantityOut: Int
+    var quantityOut: Int
     /// The stock of the item, of which these pieces are a part.
     let itemQuantity: Int?
-    let fromCabinetId: String?
-    let fromBoxId: String?
+    var fromCabinetId: String?
+    var fromBoxId: String?
     let note: String?
     let removedAt: Date
     let itemTitle: String?
@@ -176,7 +176,7 @@ struct ActiveRemoval: Decodable, Identifiable, Hashable, Sendable {
 }
 
 /// A whole box that is out right now.
-struct BoxRemoval: Decodable, Identifiable, Hashable, Sendable {
+struct BoxRemoval: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let boxId: String
     let removedAt: Date
@@ -184,13 +184,13 @@ struct BoxRemoval: Decodable, Identifiable, Hashable, Sendable {
 }
 
 /// Why something left the inventory for good.
-enum RemovalReason: String, Decodable, CaseIterable, Sendable {
+enum RemovalReason: String, Codable, CaseIterable, Sendable {
     case consumed, gifted, sold, disposed, lost
 }
 
 /// What happened to an item at one point in time.
-struct HistoryEntry: Decodable, Identifiable, Hashable, Sendable {
-    enum Kind: String, Decodable, Sendable {
+struct HistoryEntry: Codable, Identifiable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case takenOut = "taken_out"
         case returned
         case gone
@@ -208,6 +208,14 @@ struct HistoryEntry: Decodable, Identifiable, Hashable, Sendable {
         case kind, at, quantity, reason, note
     }
 
+    init(kind: Kind, at: Date, quantity: Int, reason: RemovalReason? = nil, note: String = "") {
+        self.kind = kind
+        self.at = at
+        self.quantity = quantity
+        self.reason = reason
+        self.note = note
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         kind = try c.decode(Kind.self, forKey: .kind)
@@ -221,12 +229,12 @@ struct HistoryEntry: Decodable, Identifiable, Hashable, Sendable {
 
 // MARK: - Properties
 
-enum FieldKind: String, Decodable, CaseIterable, Sendable {
+enum FieldKind: String, Codable, CaseIterable, Sendable {
     case text, number, date, boolean
 }
 
 /// A property a household defined once, such as "Volumen" or "Haltbar bis".
-struct FieldDefinition: Decodable, Identifiable, Hashable, Sendable {
+struct FieldDefinition: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
     let name: String
@@ -276,6 +284,14 @@ struct ItemFieldValue: Decodable, Identifiable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case field, text, number, date, boolean
+    }
+
+    init(field: FieldDefinition, text: String? = nil, number: Double? = nil, date: Date? = nil, boolean: Bool? = nil) {
+        self.field = field
+        self.text = text
+        self.number = number
+        self.date = date
+        self.boolean = boolean
     }
 
     init(from decoder: Decoder) throws {
@@ -335,6 +351,15 @@ enum SearchHit: Decodable, Identifiable, Hashable, Sendable {
         case .cabinet(let c): c.id
         case .box(let b): b.id
         case .item(let i): i.id
+        }
+    }
+
+    /// The number on the thing's label.
+    var number: Int {
+        switch self {
+        case .cabinet(let c): c.number
+        case .box(let b): b.number
+        case .item(let i): i.itemNumber
         }
     }
 

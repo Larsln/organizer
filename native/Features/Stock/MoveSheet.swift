@@ -149,31 +149,8 @@ struct MoveSheet: View {
             isLoading = false
         }
         .sheet(isPresented: $isScanning) {
-            ScanSheet(title: String(localized: "Ziel scannen")) { text in
-                guard let code = EntityCode(text) ?? typedCode(text) else { return false }
-                switch code.kind {
-                case .cabinet:
-                    guard let cabinet = cabinets.first(where: { $0.containerNumber == code.number }),
-                          !(current.cabinetId == cabinet.id && current.boxId == nil) else { return false }
-                    pick(Place(cabinetId: cabinet.id), cabinet.title)
-                case .box:
-                    guard let box = boxes.first(where: { $0.containerNumber == code.number }),
-                          current.boxId != box.id else { return false }
-                    pick(Place(boxId: box.id), box.title)
-                case .item:
-                    return false
-                }
-                return true
-            }
+            PlaceScanSheet(current: current, movingBoxId: movingBoxId) { place, label in pick(place, label) }
         }
-    }
-
-    /// A short code typed by hand stands for the cabinet or box with that number.
-    private func typedCode(_ text: String) -> EntityCode? {
-        guard let number = ShortCode.decode(text).map(String.init) else { return nil }
-        if cabinets.contains(where: { $0.containerNumber == number }) { return EntityCode(kind: .cabinet, number: number) }
-        if boxes.contains(where: { $0.containerNumber == number }) { return EntityCode(kind: .box, number: number) }
-        return nil
     }
 
     private func cabinetRow(_ cabinet: Cabinet) -> some View {
@@ -194,6 +171,43 @@ struct MoveSheet: View {
     private func pick(_ place: Place, _ label: String?) {
         onPick(MoveTarget(place: place, label: label, quantity: quantity))
         dismiss()
+    }
+}
+
+/// Reads the label of a cabinet or box and hands back that place. The place something already
+/// is in does not count, nor does the label of an item.
+struct PlaceScanSheet: View {
+    let current: Place
+    /// The box being moved; it and everything inside it cannot be a target.
+    var movingBoxId: String?
+    let onPick: (Place, String) -> Void
+
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        ScanSheet(title: String(localized: "Ziel scannen")) { text in
+            guard let household = session.household else { return false }
+            let cabinets = (try? await InventoryAPI.cabinets(household: household.id)) ?? []
+            let boxes = InventoryAPI.targets(
+                for: movingBoxId, among: (try? await InventoryAPI.boxes(household: household.id)) ?? [])
+            // A short code typed by hand stands for the cabinet or box with that number.
+            let number = EntityCode(text).map { $0.kind == .item ? nil : $0.number }
+                ?? ShortCode.decode(text).map(String.init)
+            guard let number else { return false }
+            let wantsBox = EntityCode(text)?.kind == .box
+            let wantsCabinet = EntityCode(text)?.kind == .cabinet
+            if !wantsBox, let cabinet = cabinets.first(where: { $0.containerNumber == number }) {
+                guard !(current.cabinetId == cabinet.id && current.boxId == nil) else { return false }
+                onPick(Place(cabinetId: cabinet.id), cabinet.title)
+                return true
+            }
+            if !wantsCabinet, let box = boxes.first(where: { $0.containerNumber == number }) {
+                guard current.boxId != box.id else { return false }
+                onPick(Place(boxId: box.id), box.title)
+                return true
+            }
+            return false
+        }
     }
 }
 

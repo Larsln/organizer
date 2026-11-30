@@ -147,3 +147,21 @@ struct CodeTests {
         #expect(Place(cabinetId: "c").row == ["cabinet_id": .string("c"), "box_id": .null])
     }
 }
+
+struct ScannerTests {
+    @Test func theFrameIsACentredSquare() {
+        let frame = ScanFrame.rect(in: CGSize(width: 400, height: 800))
+        #expect(frame == CGRect(x: 60, y: 260, width: 280, height: 280))
+    }
+
+    @Test func theScannerZoomsOnlyAsFarAsTheLensNeeds() {
+        // A lens that is sharp from 20 cm on, 70° wide, 16:9: a 9-mm code spans a fifth of the
+        // shorter side at 57 mm, so the picture is enlarged 3.5 times, which is over the limit.
+        #expect(ScanZoom.factor(nearestSharpMm: 200, fieldOfViewDegrees: 70, shortToLongSide: 9.0 / 16) == ScanZoom.most)
+        let moderate = ScanZoom.factor(nearestSharpMm: 120, fieldOfViewDegrees: 70, shortToLongSide: 9.0 / 16)
+        #expect(abs(moderate - 2.1) < 0.01)
+        // Sharp near enough, or the lens does not say: no zoom.
+        #expect(ScanZoom.factor(nearestSharpMm: 50, fieldOfViewDegrees: 70, shortToLongSide: 9.0 / 16) == 1)
+        #expect(ScanZoom.factor(nearestSharpMm: -1, fieldOfViewDegrees: 70, shortToLongSide: 9.0 / 16) == 1)
+    }
+}
