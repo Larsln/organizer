@@ -34,7 +34,6 @@ struct QuickAddSheet: View {
     @State private var isTakingPhoto = false
     @State private var isScanningBarcode = false
     @State private var isChoosingPlace = false
-    @State private var isChoosingCategory = false
     @State private var labelToPrint: Item?
     @FocusState private var nameFocused: Bool
 
@@ -53,7 +52,10 @@ struct QuickAddSheet: View {
                     Text(placeName.map { String(localized: "In \($0) legen") } ?? String(localized: "Gegenstand anlegen"))
                         .brandFont(size: 24, relativeTo: .title2).foregroundStyle(.ink).lineLimit(1)
                     Spacer()
-                    Button("Fertig") { dismiss() }.accessibilityIdentifier("quickadd-done")
+                    Button("Fertig") { dismiss() }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .accessibilityIdentifier("quickadd-done")
                 }
 
                 TextField("Name des Gegenstands", text: $name)
@@ -149,26 +151,27 @@ struct QuickAddSheet: View {
             Button { quantity += 1 } label: { Image(systemName: "plus").frame(width: 36, height: 40) }
                 .accessibilityIdentifier("quickadd-more")
         }
-        .foregroundStyle(.ink)
-        .background(quantity > 1 ? Color.accentSoft : Color.surface, in: .capsule)
-        .overlay(Capsule().strokeBorder(quantity > 1 ? Color.accent : Color.line))
+        .buttonStyle(.plain)
+        .chip(isOn: quantity > 1)
     }
 
     private var categoryChip: some View {
-        Button {
-            isChoosingCategory = true
+        Menu {
+            Picker("Kategorie", selection: $category) {
+                ForEach(session.categories) { entry in
+                    Text(entry.name).tag(String?.some(entry.name))
+                }
+            }
+            .pickerStyle(.inline)
+            if category != nil {
+                Button("Keine Kategorie", systemImage: "xmark", role: .destructive) { category = nil }
+            }
         } label: {
             Label(category ?? String(localized: "Kategorie"), systemImage: "square.grid.2x2")
+                .padding(.horizontal, 14)
+                .chip(isOn: category != nil)
         }
-        .buttonStyle(ChipButtonStyle(isOn: category != nil))
         .accessibilityIdentifier("quickadd-category")
-        .menuPopover(
-            isPresented: $isChoosingCategory,
-            entries: session.categories.map { entry in
-                MenuEntry("category-\(entry.name)", entry.name) { category = entry.name }
-            } + (category == nil ? [] : [
-                MenuEntry("category-none", String(localized: "Keine Kategorie"), isDestructive: true) { category = nil },
-            ]))
     }
 
     private func chip(
@@ -184,13 +187,9 @@ struct QuickAddSheet: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.subheadline.weight(isSet ? .semibold : .regular))
         .padding(.leading, 14)
         .padding(.trailing, isSet && clear != nil ? 4 : 14)
-        .frame(minHeight: 40)
-        .foregroundStyle(isSet ? Color.accentDeep : Color.ink)
-        .background(isSet ? Color.accentSoft : Color.surface, in: .capsule)
-        .overlay(Capsule().strokeBorder(isSet ? Color.accent : Color.line))
+        .chip(isOn: isSet)
     }
 
     private func add() {
@@ -208,14 +207,13 @@ struct QuickAddSheet: View {
                 // The item exists; a failed extra must not make it look unsaved.
                 var extrasFailed = false
                 for photo in photos {
-                    do { try await InventoryAPI.addPhoto(item: item.id, household: household.id, jpeg: photo) }
+                    do { try await InventoryAPI.addPhoto(item: item.id, jpeg: photo) }
                     catch { extrasFailed = true }
                 }
                 if let bestBefore {
                     do {
                         try await FieldsAPI.setBestBefore(
-                            item: item.id, household: household.id, date: bestBefore,
-                            fieldName: String(localized: "Haltbar bis"))
+                            item: item.id, date: bestBefore, fieldName: String(localized: "Haltbar bis"))
                     } catch { extrasFailed = true }
                 }
 
@@ -256,9 +254,11 @@ struct DatePickerSheet: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen", systemImage: "xmark") { dismiss() }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Übernehmen") {
+                        Button("Übernehmen", systemImage: "checkmark") {
                             onPick(date)
                             dismiss()
                         }

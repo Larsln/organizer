@@ -105,49 +105,67 @@ struct ScanSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ZStack {
-                    if CodeScanner.isAvailable {
-                        CodeScanner { text in handle(text) }
-                        ScanFrameOverlay()
-                    } else {
-                        ContentUnavailableView(
-                            "Keine Kamera verfügbar", systemImage: "camera.slash",
-                            description: Text("Tippe den Code vom Etikett unten ein."))
-                    }
+            ZStack {
+                Color.black
+                if CodeScanner.isAvailable {
+                    CodeScanner { text in handle(text) }
+                    ScanFrameOverlay()
+                } else {
+                    ContentUnavailableView(
+                        "Keine Kamera verfügbar", systemImage: "camera.slash",
+                        description: Text("Tippe den Code vom Etikett unten ein."))
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black)
-
-                VStack(spacing: 8) {
-                    if rejected {
-                        Text("Dieser Code passt hier nicht.").font(.subheadline).foregroundStyle(.danger)
-                    }
-                    HStack(spacing: 10) {
-                        TextField("Code eintippen", text: $typed)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .submitLabel(.go)
-                            .onSubmit(submitTyped)
-                            .accessibilityIdentifier("scan-typed")
-                            .fieldStyle()
-                        Button("Öffnen", action: submitTyped)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || isChecking)
-                            .accessibilityIdentifier("scan-submit")
-                    }
-                }
-                .padding(16)
-                .background(.paper)
             }
+            .ignoresSafeArea()
+            .safeAreaInset(edge: .bottom) { typing }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark") { dismiss() }
                 }
             }
         }
+        // The camera picture is dark; the glass on it reads best in the dark look.
+        .environment(\.colorScheme, .dark)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    /// The field for typing a code, floating on the camera picture.
+    private var typing: some View {
+        VStack(spacing: 10) {
+            if rejected {
+                Text("Dieser Code passt hier nicht.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .glassEffect(.regular.tint(.danger), in: .capsule)
+            }
+            GlassEffectContainer(spacing: 10) {
+                HStack(spacing: 10) {
+                    TextField("Code eintippen", text: $typed)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit(submitTyped)
+                        .accessibilityIdentifier("scan-typed")
+                        .padding(.horizontal, 20)
+                        .frame(height: 52)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                    Button("Öffnen", systemImage: "arrow.up", action: submitTyped)
+                        .labelStyle(.iconOnly)
+                        .font(.headline)
+                        .buttonStyle(.glassProminent)
+                        .buttonBorderShape(.circle)
+                        .controlSize(.large)
+                        .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || isChecking)
+                        .accessibilityIdentifier("scan-submit")
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
     private func submitTyped() {

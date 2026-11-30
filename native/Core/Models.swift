@@ -1,80 +1,53 @@
 import Foundation
 
-// The rows of the database as the app uses them. Ids are the uuids as text.
-
-/// A related row that the server returns as one object or as a list of them.
-struct Embedded<Value: Decodable & Sendable>: Decodable, Sendable {
-    let values: [Value]
-
-    var first: Value? { values.first }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            values = []
-        } else if let list = try? container.decode([Value].self) {
-            values = list
-        } else {
-            values = [try container.decode(Value.self)]
-        }
-    }
-}
-
-struct NameOnly: Decodable, Sendable {
-    let name: String
-}
-
-struct CategoryLink: Decodable, Sendable {
-    let categories: NameOnly?
-}
-
-struct TagLink: Decodable, Sendable {
-    let tags: NameOnly?
-}
-
-struct TitleAndNumber: Decodable, Sendable {
-    let title: String
-    let containerNumber: String
-}
+// What the server knows, as the app uses it. Ids of things are uuids as text.
 
 // MARK: - Households
+
+struct Account: Decodable, Hashable, Sendable {
+    let id: Int
+    let name: String
+    let email: String
+}
 
 struct Household: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     var name: String
-    let createdBy: String
+    /// What the signed-in person is in this household: owner, admin or member.
+    let role: String?
+    /// What new items start with: whether they leave the lists once they are used up.
+    var hideEmptyItems: Bool
+
+    var isManaged: Bool { role == "owner" || role == "admin" }
 }
 
 struct HouseholdMember: Decodable, Identifiable, Hashable, Sendable {
     let householdId: String
-    let userId: String
+    let userId: Int
     let role: String
-    var email: String?
-    var displayName: String?
-
-    var id: String { userId }
-    var isAdmin: Bool { role == "admin" || role == "owner" }
-}
-
-struct MemberContact: Decodable, Sendable {
-    let userId: String
     let email: String?
     let displayName: String?
+
+    var id: Int { userId }
+    var isAdmin: Bool { role == "admin" || role == "owner" }
+
+    private enum CodingKeys: String, CodingKey {
+        case householdId, userId, role, email
+        case displayName = "name"
+    }
 }
 
 struct Invitation: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
+    let householdName: String?
     let invitedEmail: String
     let status: String
     let createdAt: Date
-    private let households: NameOnlyBox?
 
-    /// The name of the household, when the person may already read it.
-    var householdName: String? { households?.name }
-
-    private struct NameOnlyBox: Decodable, Hashable, Sendable {
-        let name: String
+    private enum CodingKeys: String, CodingKey {
+        case id, householdId, householdName, status, createdAt
+        case invitedEmail = "email"
     }
 }
 
@@ -83,38 +56,23 @@ struct Invitation: Decodable, Identifiable, Hashable, Sendable {
 struct Cabinet: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
-    let containerNumber: String
+    /// The number on the label; cabinets, boxes and items of a household share one counter.
+    let number: Int
     var title: String
     var description: String
     var location: String
     var categories: [String]
 
-    var code: String { ShortCode.container(containerNumber) }
+    /// The number as a label's code carries it.
+    var containerNumber: String { String(number) }
+    var code: String { ShortCode.encode(number) }
     var entityCode: EntityCode { EntityCode(kind: .cabinet, number: containerNumber) }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, householdId, containerNumber, title, description, location, cabinetCategories
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        householdId = try c.decode(String.self, forKey: .householdId)
-        containerNumber = try c.decode(String.self, forKey: .containerNumber)
-        title = try c.decode(String.self, forKey: .title)
-        description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
-        location = try c.decodeIfPresent(String.self, forKey: .location) ?? ""
-        categories = (try c.decodeIfPresent([CategoryLink].self, forKey: .cabinetCategories) ?? [])
-            .compactMap { $0.categories?.name }.sorted()
-    }
-
-    static let select = "*, cabinet_categories(categories(name))"
 }
 
 struct Box: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let householdId: String
-    let containerNumber: String
+    let number: Int
     var title: String
     var description: String
     var categories: [String]
@@ -123,32 +81,11 @@ struct Box: Decodable, Identifiable, Hashable, Sendable {
     /// The box this box sits in, or nil.
     var parentBoxId: String?
 
-    var code: String { ShortCode.container(containerNumber) }
+    /// The number as a label's code carries it.
+    var containerNumber: String { String(number) }
+    var code: String { ShortCode.encode(number) }
     var entityCode: EntityCode { EntityCode(kind: .box, number: containerNumber) }
     var isLoose: Bool { cabinetId == nil && parentBoxId == nil }
-
-    private struct CabinetRef: Decodable, Sendable { let cabinetId: String }
-    private struct ParentRef: Decodable, Sendable { let parentBoxId: String }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, householdId, containerNumber, title, description, boxInCabinet, boxInBox, boxCategories
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        householdId = try c.decode(String.self, forKey: .householdId)
-        containerNumber = try c.decode(String.self, forKey: .containerNumber)
-        title = try c.decode(String.self, forKey: .title)
-        description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
-        cabinetId = try c.decodeIfPresent(Embedded<CabinetRef>.self, forKey: .boxInCabinet)?.first?.cabinetId
-        parentBoxId = try c.decodeIfPresent(Embedded<ParentRef>.self, forKey: .boxInBox)?.first?.parentBoxId
-        categories = (try c.decodeIfPresent([CategoryLink].self, forKey: .boxCategories) ?? [])
-            .compactMap { $0.categories?.name }.sorted()
-    }
-
-    static let select =
-        "*, box_in_cabinet(cabinet_id), box_in_box!box_in_box_box_id_fkey(parent_box_id), box_categories(categories(name))"
 }
 
 // MARK: - Items
@@ -169,46 +106,20 @@ struct Item: Decodable, Identifiable, Hashable, Sendable {
     var boxId: String?
     /// The number of pieces at the place the item is listed under; nil outside such a list.
     var placeQuantity: Int?
+    /// Whether the item leaves the lists once its last piece is gone, instead of staying as empty.
+    var hideWhenEmpty: Bool
+
+    /// Used up and no longer in the lists.
+    var hasLeftTheLists: Bool { hideWhenEmpty && quantity == 0 }
 
     var code: String { ShortCode.encode(itemNumber) }
     var entityCode: EntityCode { EntityCode(kind: .item, number: String(itemNumber)) }
 
-    private struct CabinetRef: Decodable, Sendable { let cabinetId: String }
-    private struct BoxRef: Decodable, Sendable { let boxId: String }
-    private struct LocationStub: Decodable, Sendable {
-        let quantity: Int
-        let itemLocationCabinet: Embedded<CabinetRef>?
-        let itemLocationBox: Embedded<BoxRef>?
-    }
-
     private enum CodingKeys: String, CodingKey {
-        case id, householdId, itemNumber, title, description, externalBarcode
-        case itemLocations, itemCategories, itemTags
+        case id, householdId, title, description, externalBarcode, categories, tags, quantity
+        case cabinetId, boxId, placeQuantity, hideWhenEmpty
+        case itemNumber = "number"
     }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        householdId = try c.decode(String.self, forKey: .householdId)
-        itemNumber = try c.decode(Int.self, forKey: .itemNumber)
-        title = try c.decode(String.self, forKey: .title)
-        description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
-        externalBarcode = try c.decodeIfPresent(String.self, forKey: .externalBarcode) ?? ""
-        categories = (try c.decodeIfPresent([CategoryLink].self, forKey: .itemCategories) ?? [])
-            .compactMap { $0.categories?.name }.sorted()
-        tags = (try c.decodeIfPresent([TagLink].self, forKey: .itemTags) ?? [])
-            .compactMap { $0.tags?.name }.sorted()
-        let locations = try c.decodeIfPresent([LocationStub].self, forKey: .itemLocations) ?? []
-        quantity = locations.reduce(0) { $0 + $1.quantity }
-        cabinetId = locations.first?.itemLocationCabinet?.first?.cabinetId
-        boxId = locations.first?.itemLocationBox?.first?.boxId
-        placeQuantity = nil
-    }
-
-    static let select = """
-        *, item_locations(id, quantity, item_location_cabinet(cabinet_id), item_location_box(box_id)), \
-        item_categories(categories(name)), item_tags(tags(name))
-        """
 }
 
 /// One place an item lies at, with the number of pieces there.
@@ -219,52 +130,21 @@ struct ItemLocation: Decodable, Identifiable, Hashable, Sendable {
     let cabinetId: String?
     let boxId: String?
     let placeTitle: String?
-    let placeNumber: String?
+    let placeNumber: Int?
 
     var isLoose: Bool { cabinetId == nil && boxId == nil }
-    var placeCode: String? { placeNumber.map(ShortCode.container) }
+    var placeCode: String? { placeNumber.map(ShortCode.encode) }
 
     func isAt(cabinetId: String?, boxId: String?) -> Bool {
         self.cabinetId == cabinetId && self.boxId == boxId
     }
-
-    private struct InCabinet: Decodable, Sendable {
-        let cabinetId: String
-        let cabinets: TitleAndNumber?
-    }
-    private struct InBox: Decodable, Sendable {
-        let boxId: String
-        let boxes: TitleAndNumber?
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, itemId, quantity, itemLocationCabinet, itemLocationBox
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        itemId = try c.decode(String.self, forKey: .itemId)
-        quantity = try c.decode(Int.self, forKey: .quantity)
-        let cabinet = try c.decodeIfPresent(Embedded<InCabinet>.self, forKey: .itemLocationCabinet)?.first
-        let box = try c.decodeIfPresent(Embedded<InBox>.self, forKey: .itemLocationBox)?.first
-        cabinetId = cabinet?.cabinetId
-        boxId = box?.boxId
-        placeTitle = box?.boxes?.title ?? cabinet?.cabinets?.title
-        placeNumber = box?.boxes?.containerNumber ?? cabinet?.cabinets?.containerNumber
-    }
-
-    static let select = """
-        *, item_location_cabinet(cabinet_id, cabinets(title, container_number)), \
-        item_location_box(box_id, boxes(title, container_number))
-        """
 }
 
 struct ItemPhoto: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let itemId: String
-    let storagePath: String
-    let fileName: String
+    /// A link that shows the photo for a few hours without signing in.
+    let url: URL?
 }
 
 struct LabelEntry: Decodable, Identifiable, Hashable, Sendable {
@@ -281,9 +161,11 @@ struct ActiveRemoval: Decodable, Identifiable, Hashable, Sendable {
     let itemId: String
     let householdId: String
     let quantityOut: Int
+    /// The stock of the item, of which these pieces are a part.
+    let itemQuantity: Int?
     let fromCabinetId: String?
     let fromBoxId: String?
-    let reason: String?
+    let note: String?
     let removedAt: Date
     let itemTitle: String?
     let fromCabinetTitle: String?
@@ -297,38 +179,22 @@ struct ActiveRemoval: Decodable, Identifiable, Hashable, Sendable {
 struct BoxRemoval: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let boxId: String
-    let householdId: String
     let removedAt: Date
     let boxTitle: String?
 }
 
 /// Why something left the inventory for good.
-///
-/// Stored inside the removal's free-text `reason` as `key:note`, so new reasons can be added
-/// without a schema change and older free-text reasons stay readable.
-enum RemovalReason: String, CaseIterable, Sendable {
+enum RemovalReason: String, Decodable, CaseIterable, Sendable {
     case consumed, gifted, sold, disposed, lost
-
-    /// The text stored for this reason with an optional note (who got it, where it went).
-    func encode(note: String = "") -> String {
-        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? rawValue : "\(rawValue):\(trimmed)"
-    }
-
-    /// Reads a stored reason. Text that does not start with a known key is a plain note.
-    static func parse(_ stored: String) -> (reason: RemovalReason?, note: String) {
-        let key = stored.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? stored
-        guard let reason = RemovalReason(rawValue: key) else {
-            return (nil, stored.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        let note = stored.dropFirst(key.count).drop { $0 == ":" }
-        return (reason, note.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
 }
 
 /// What happened to an item at one point in time.
-struct HistoryEntry: Identifiable, Hashable, Sendable {
-    enum Kind: Sendable { case takenOut, returned, gone }
+struct HistoryEntry: Decodable, Identifiable, Hashable, Sendable {
+    enum Kind: String, Decodable, Sendable {
+        case takenOut = "taken_out"
+        case returned
+        case gone
+    }
 
     let id = UUID()
     let kind: Kind
@@ -338,34 +204,18 @@ struct HistoryEntry: Identifiable, Hashable, Sendable {
     let reason: RemovalReason?
     let note: String
 
-    struct Row: Decodable, Sendable {
-        let removalType: String
-        let quantityRemoved: Int
-        let reason: String?
-        let removedAt: Date
-        let itemReturns: [Return]?
-
-        struct Return: Decodable, Sendable {
-            let quantityReturned: Int
-            let returnedAt: Date
-        }
+    private enum CodingKeys: String, CodingKey {
+        case kind, at, quantity, reason, note
     }
 
-    /// Builds the history from removals with their returns, newest first.
-    static func from(_ rows: [Row]) -> [HistoryEntry] {
-        var entries: [HistoryEntry] = []
-        for row in rows {
-            let permanent = row.removalType == "permanent"
-            let parsed = RemovalReason.parse(row.reason ?? "")
-            entries.append(HistoryEntry(
-                kind: permanent ? .gone : .takenOut, at: row.removedAt, quantity: row.quantityRemoved,
-                reason: permanent ? parsed.reason : nil, note: parsed.note))
-            for back in row.itemReturns ?? [] {
-                entries.append(HistoryEntry(
-                    kind: .returned, at: back.returnedAt, quantity: back.quantityReturned, reason: nil, note: ""))
-            }
-        }
-        return entries.sorted { $0.at > $1.at }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        at = try c.decode(Date.self, forKey: .at)
+        quantity = try c.decode(Int.self, forKey: .quantity)
+        // A reason this version does not know yet is shown without one.
+        reason = (try? c.decodeIfPresent(RemovalReason.self, forKey: .reason)) ?? nil
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
     }
 }
 
@@ -396,24 +246,21 @@ enum FieldInput: Sendable {
     case date(Date)
     case boolean(Bool)
 
-    /// The columns to store, or nil when the input is not a valid value.
-    var columns: Row? {
-        var row: Row = ["value_text": .null, "value_number": .null, "value_date": .null, "value_bool": .null]
+    /// The value to store, or nil when the input is not a valid value.
+    var value: JSON? {
         switch self {
         case .text(let text):
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            row["value_text"] = .string(trimmed)
+            return trimmed.isEmpty ? nil : .string(trimmed)
         case .number(let text):
             let normalized = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
             guard let number = Double(normalized), number.isFinite else { return nil }
-            row["value_number"] = .double(number)
+            return .double(number)
         case .date(let date):
-            row["value_date"] = .string(Timestamps.dayText(date))
+            return .string(Timestamps.dayText(date))
         case .boolean(let flag):
-            row["value_bool"] = .bool(flag)
+            return .bool(flag)
         }
-        return row
     }
 }
 
@@ -428,16 +275,16 @@ struct ItemFieldValue: Decodable, Identifiable, Hashable, Sendable {
     var id: String { field.id }
 
     private enum CodingKeys: String, CodingKey {
-        case fieldDefinitions, valueText, valueNumber, valueDate, valueBool
+        case field, text, number, date, boolean
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        field = try c.decode(FieldDefinition.self, forKey: .fieldDefinitions)
-        text = try c.decodeIfPresent(String.self, forKey: .valueText)
-        number = try c.decodeIfPresent(Double.self, forKey: .valueNumber)
-        date = try c.decodeIfPresent(String.self, forKey: .valueDate).flatMap(Timestamps.day)
-        boolean = try c.decodeIfPresent(Bool.self, forKey: .valueBool)
+        field = try c.decode(FieldDefinition.self, forKey: .field)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        number = try c.decodeIfPresent(Double.self, forKey: .number)
+        date = try c.decodeIfPresent(String.self, forKey: .date).flatMap(Timestamps.day)
+        boolean = try c.decodeIfPresent(Bool.self, forKey: .boolean)
     }
 
     /// The number without a needless decimal.
@@ -448,7 +295,7 @@ struct ItemFieldValue: Decodable, Identifiable, Hashable, Sendable {
 }
 
 /// An item whose expiry date is near or past.
-struct ExpiringItem: Identifiable, Hashable, Sendable {
+struct ExpiringItem: Decodable, Identifiable, Hashable, Sendable {
     let itemId: String
     let title: String
     let date: Date
@@ -465,10 +312,23 @@ struct ExpiringItem: Identifiable, Hashable, Sendable {
 
 // MARK: - Search
 
-enum SearchHit: Identifiable, Hashable, Sendable {
+enum SearchHit: Decodable, Identifiable, Hashable, Sendable {
     case cabinet(Cabinet)
     case box(Box)
     case item(Item)
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, cabinet, box, item
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        switch try c.decode(String.self, forKey: .kind) {
+        case "cabinet": self = .cabinet(try c.decode(Cabinet.self, forKey: .cabinet))
+        case "box": self = .box(try c.decode(Box.self, forKey: .box))
+        default: self = .item(try c.decode(Item.self, forKey: .item))
+        }
+    }
 
     var id: String {
         switch self {
@@ -513,4 +373,5 @@ enum Route: Hashable, Sendable {
     case households
     case invitations
     case categories
+    case usedUp
 }

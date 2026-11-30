@@ -1,22 +1,79 @@
 import Foundation
-import Supabase
+import Security
 
-/// A row sent to the database, with JSON values.
-typealias Row = [String: AnyJSON]
+/// A JSON value sent to the server.
+enum JSON: Encodable, Sendable, Equatable {
+    case string(String)
+    case integer(Int)
+    case double(Double)
+    case bool(Bool)
+    case array([JSON])
+    case object([String: JSON])
+    case null
 
-/// The connection to the Supabase backend.
+    /// A string, or null when the value is missing.
+    static func optional(_ text: String?) -> JSON { text.map(JSON.string) ?? .null }
+
+    static func strings(_ values: [String]) -> JSON { .array(values.map(JSON.string)) }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .string(let value): try container.encode(value)
+        case .integer(let value): try container.encode(value)
+        case .double(let value): try container.encode(value)
+        case .bool(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        case .null: try container.encodeNil()
+        }
+    }
+}
+
+/// The body of a request, with the names the server uses.
+typealias Row = [String: JSON]
+
+enum BackendError: Error, Equatable {
+    /// Nobody is signed in, or the server no longer accepts the token.
+    case notSignedIn
+    case notFound
+    case forbidden
+    /// The server refused the input; the text says why, in the person's language.
+    case invalid(String)
+    case unreachable
+    case server(Int)
+}
+
+/// The connection to the Organizer server: a JSON API with a token per device.
 enum Backend {
-    static let client: SupabaseClient = {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let url = URL(string: info["BackendURL"] as? String ?? "") ?? URL(string: "http://localhost:8100")!
-        return SupabaseClient(
-            supabaseURL: url,
-            supabaseKey: info["BackendKey"] as? String ?? "",
-            options: SupabaseClientOptions(db: .init(decoder: decoder))
-        )
+    /// Posted when the server no longer accepts the token.
+    static let signedOutNotification = Notification.Name("BackendSignedOut")
+
+    private static let state = State()
+
+    /// The server the app was built for; people can name another one when they sign in.
+    static let defaultServer: URL = {
+        let text = Bundle.main.infoDictionary?["BackendURL"] as? String ?? ""
+        return URL(string: text) ?? URL(string: "http://localhost:8300")!
     }()
 
-    /// Reads rows as the database names them (`container_number` becomes `containerNumber`) and
+    static var server: URL {
+        get { state.read { $0.server } ?? defaultServer }
+        set { state.write { $0.server = newValue } }
+    }
+
+    static var token: String? {
+        get { state.read { $0.token } }
+        set { state.write { $0.token = newValue } }
+    }
+
+    /// The id of the signed-in person.
+    static var userID: Int? {
+        get { state.read { $0.userID } }
+        set { state.write { $0.userID = newValue } }
+    }
+
+    /// Reads answers as the server names them (`household_id` becomes `householdId`) and
     /// timestamps with or without fractions of a second.
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -30,22 +87,204 @@ enum Backend {
         return decoder
     }()
 
-    /// The id of the signed-in person.
-    static var userID: UUID? { client.auth.currentUser?.id }
+    // MARK: Requests
 
-    /// The id of the signed-in person as the database wants it; throws when nobody is signed in.
-    static func requireUserID() throws -> AnyJSON {
-        guard let id = userID else { throw BackendError.notSignedIn }
-        return .string(id.uuidString.lowercased())
+    /// Reads something the server wraps in `data`.
+    static func get<Value: Decodable & Sendable>(_ path: String, query: [String: String] = [:]) async throws -> Value {
+        try await decode(Envelope<Value>.self, from: perform("GET", path, query: query)).data
+    }
+
+    /// Reads an answer that is not wrapped in `data`.
+    static func getPlain<Value: Decodable & Sendable>(_ path: String, query: [String: String] = [:]) async throws -> Value {
+        try await decode(Value.self, from: perform("GET", path, query: query))
+    }
+
+    /// Sends a change and reads what the server made of it.
+    static func send<Value: Decodable & Sendable>(_ method: String, _ path: String, _ body: Row = [:]) async throws -> Value {
+        try await decode(Envelope<Value>.self, from: perform(method, path, body: body)).data
+    }
+
+    /// Sends a change whose answer is not needed.
+    static func run(_ method: String, _ path: String, _ body: Row = [:], query: [String: String] = [:]) async throws {
+        _ = try await perform(method, path, query: query, body: body)
+    }
+
+    /// Sends a change and reads an answer that is not wrapped in `data`.
+    static func sendPlain<Value: Decodable & Sendable>(
+        _ method: String, _ path: String, _ body: Row = [:], server: URL? = nil
+    ) async throws -> Value {
+        try await decode(Value.self, from: perform(method, path, body: body, server: server))
+    }
+
+    /// Uploads one file as a form field.
+    static func upload(_ path: String, field: String, fileName: String, type: String, data: Data) async throws {
+        let boundary = "organizer-\(UUID().uuidString)"
+        var body = Data()
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"; filename=\"\(fileName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(type)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        var request = try request("POST", path)
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        _ = try await load(request)
+    }
+
+    private static func perform(
+        _ method: String, _ path: String, query: [String: String] = [:], body: Row? = nil, server: URL? = nil
+    ) async throws -> Data {
+        var request = try request(method, path, query: query, server: server)
+        if let body, method != "GET" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        return try await load(request)
+    }
+
+    private static func request(
+        _ method: String, _ path: String, query: [String: String] = [:], server: URL? = nil
+    ) throws -> URLRequest {
+        let base = (server ?? self.server).appending(path: "api/v1").appending(path: path)
+        guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw BackendError.unreachable }
+        if !query.isEmpty {
+            components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        guard let url = components.url else { throw BackendError.unreachable }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(Locale.preferredLanguages.prefix(3).joined(separator: ", "), forHTTPHeaderField: "Accept-Language")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    private static func load(_ request: URLRequest) async throws -> Data {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw BackendError.unreachable
+        }
+        guard let http = response as? HTTPURLResponse else { throw BackendError.unreachable }
+        switch http.statusCode {
+        case 200..<300:
+            return data
+        case 401:
+            if request.value(forHTTPHeaderField: "Authorization") != nil {
+                token = nil
+                NotificationCenter.default.post(name: signedOutNotification, object: nil)
+            }
+            throw BackendError.notSignedIn
+        case 403:
+            throw BackendError.forbidden
+        case 404:
+            throw BackendError.notFound
+        case 422:
+            let refusal = try? JSONDecoder().decode(Refusal.self, from: data)
+            throw BackendError.invalid(refusal?.message ?? "")
+        default:
+            throw BackendError.server(http.statusCode)
+        }
+    }
+
+    private static func decode<Value: Decodable>(_ type: Value.Type, from data: Data) throws -> Value {
+        do {
+            return try decoder.decode(type, from: data)
+        } catch {
+            throw BackendError.server(0)
+        }
+    }
+
+    private struct Envelope<Value: Decodable & Sendable>: Decodable, Sendable {
+        let data: Value
+    }
+
+    private struct Refusal: Decodable {
+        let message: String
+    }
+
+    // MARK: What the device remembers
+
+    /// The server address, the token and who it belongs to. The token lives in the keychain.
+    private final class State: @unchecked Sendable {
+        struct Values {
+            var server: URL?
+            var token: String?
+            var userID: Int?
+        }
+
+        private let lock = NSLock()
+        private var values: Values
+
+        private static let serverKey = "server_url"
+        private static let userKey = "user_id"
+
+        init() {
+            let defaults = UserDefaults.standard
+            values = Values(
+                server: defaults.string(forKey: Self.serverKey).flatMap(URL.init(string:)),
+                token: Keychain.read(),
+                userID: defaults.object(forKey: Self.userKey) as? Int)
+        }
+
+        func read<Value>(_ body: (Values) -> Value) -> Value {
+            lock.lock()
+            defer { lock.unlock() }
+            return body(values)
+        }
+
+        func write(_ change: (inout Values) -> Void) {
+            lock.lock()
+            let before = values
+            change(&values)
+            let after = values
+            lock.unlock()
+
+            let defaults = UserDefaults.standard
+            if before.server != after.server { defaults.set(after.server?.absoluteString, forKey: Self.serverKey) }
+            if before.userID != after.userID { defaults.set(after.userID, forKey: Self.userKey) }
+            if before.token != after.token { Keychain.store(after.token) }
+        }
+    }
+
+    private enum Keychain {
+        private static var query: [String: Any] {
+            [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: "de.larsln.organizer.api-token",
+                kSecAttrAccount as String: "token",
+            ]
+        }
+
+        static func read() -> String? {
+            var query = query
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+                return nil
+            }
+            return String(data: data, encoding: .utf8)
+        }
+
+        static func store(_ token: String?) {
+            SecItemDelete(query as CFDictionary)
+            guard let token else { return }
+            var item = query
+            item[kSecValueData as String] = Data(token.utf8)
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(item as CFDictionary, nil)
+        }
     }
 }
 
-enum BackendError: Error {
-    case notSignedIn
-    case notFound
-}
-
-/// Timestamps and calendar days as Postgres writes them.
+/// Timestamps and calendar days as the server writes them.
 enum Timestamps {
     static func parse(_ text: String) -> Date? {
         if let date = try? Date(text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon)) {
@@ -62,14 +301,9 @@ enum Timestamps {
         return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    /// A date as a calendar day for a `date` column.
+    /// A date as a calendar day.
     static func dayText(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
-}
-
-extension AnyJSON {
-    /// A string, or null when the value is missing.
-    static func optional(_ text: String?) -> AnyJSON { text.map(AnyJSON.string) ?? .null }
 }

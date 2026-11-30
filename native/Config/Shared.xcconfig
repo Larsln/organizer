@@ -9,12 +9,12 @@ APP_BUNDLE_ID = de.larsln.organizer.native
 
 DEVELOPMENT_TEAM = X3632YXR5X
 
-MARKETING_VERSION = 0.2.0
+MARKETING_VERSION = 0.4.0
 CURRENT_PROJECT_VERSION = 1
 
-// The Supabase the app talks to. "//" starts a comment in this file, so the
-// slashes of the URL are split by an empty variable.
-BACKEND_URL = http:/$()/10.100.111.106:8100
-BACKEND_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+// The Organizer server the app offers at sign-in; people can name another
+// one there. "//" starts a comment in this file, so the slashes of the URL
+// are split by an empty variable.
+BACKEND_URL = http:/$()/10.100.111.106:8300
 
 #include? "Local.xcconfig"

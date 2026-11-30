@@ -34,8 +34,6 @@ struct SectionTitle: View {
         Text(text)
             .sectionHeadingStyle()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
     }
 }
 
@@ -53,10 +51,10 @@ struct EntityRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(.inkMuted)
-                .frame(width: 44, height: 44)
-                .background(.sunken, in: .field)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.accentDeep)
+                .frame(width: 40, height: 40)
+                .background(.accentSoft, in: .tile)
                 .overlay(alignment: .bottomTrailing) {
                     if let status {
                         Circle().fill(status).frame(width: 10, height: 10)
@@ -76,34 +74,40 @@ struct EntityRow<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing
         }
-        .padding(12)
-        .surface(in: .tile)
+        .padding(.vertical, 2)
         .contentShape(.rect)
     }
 }
 
-extension EntityRow where Trailing == Image {
+extension EntityRow where Trailing == EmptyView {
     init(symbol: String, title: String, subtitle: String? = nil, subtitleColor: Color = .inkMuted,
          code: String? = nil, status: Color? = nil) {
         self.init(symbol: symbol, title: title, subtitle: subtitle, subtitleColor: subtitleColor,
                   code: code, status: status) {
-            Image(systemName: "chevron.right")
+            EmptyView()
         }
     }
 }
 
-/// The main action of a screen or sheet.
+/// The main action of a screen or sheet: a capsule of glass in the accent that gives way under
+/// the finger.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .padding(.horizontal, 16)
-            .foregroundStyle(isEnabled ? Color.onAccent : Color.inkMuted)
-            .background(isEnabled ? Color.accent : Color.sunken, in: .tile)
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 20)
+        if isEnabled {
+            label
+                .foregroundStyle(.onAccent)
+                .glassEffect(.regular.tint(.accent).interactive(), in: .capsule)
+        } else {
+            label
+                .foregroundStyle(.inkMuted)
+                .background(.well, in: .capsule)
+        }
     }
 }
 
@@ -114,12 +118,11 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
-            .frame(minHeight: 54)
-            .padding(.horizontal, 18)
+            .frame(minHeight: 52)
+            .padding(.horizontal, 22)
             .foregroundStyle(isEnabled ? Color.ink : Color.inkMuted)
-            .background(.surface, in: .tile)
-            .overlay { RoundedRectangle.tile.strokeBorder(.line) }
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .background(.well, in: .capsule)
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 
@@ -129,19 +132,6 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 
 extension ButtonStyle where Self == SecondaryButtonStyle {
     static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
-}
-
-/// The bar at the bottom of a screen that holds its everyday actions under the thumb.
-struct BottomBar<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        HStack(spacing: 10) { content }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
-            .background(.paper)
-    }
 }
 
 /// A number with minus and plus, large enough for a thumb.
@@ -174,8 +164,7 @@ struct QuantityPicker: View {
             Image(systemName: symbol).font(.title2.weight(.semibold))
                 .frame(width: 56, height: 56)
                 .foregroundStyle(enabled ? Color.ink : Color.inkMuted.opacity(0.4))
-                .background(.surface, in: .circle)
-                .overlay(Circle().strokeBorder(.line))
+                .background(.well, in: .circle)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -193,7 +182,7 @@ struct ConsequenceNote: View {
             .foregroundStyle(isOut ? Color.out : Color.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(isOut ? Color.outSoft : Color.sunken, in: .field)
+            .background(isOut ? Color.outSoft : Color.well, in: .field)
     }
 }
 
@@ -218,13 +207,19 @@ struct ChipButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(isOn ? .semibold : .regular))
             .padding(.horizontal, 14)
+            .chip(isOn: isOn)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+extension View {
+    /// The look of a chip: a capsule that fills with the accent when it is chosen or set.
+    func chip(isOn: Bool) -> some View {
+        font(.subheadline.weight(isOn ? .semibold : .regular))
             .frame(minHeight: 40)
             .foregroundStyle(isOn ? Color.accentDeep : Color.ink)
-            .background(isOn ? Color.accentSoft : Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(isOn ? Color.accent : Color.line))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .background(isOn ? Color.accentSoft : Color.well, in: .capsule)
     }
 }
 
@@ -292,15 +287,14 @@ extension View {
         }
     }
 
-    /// The look of the app's sheets: paper, a grabber, and as tall as their content.
+    /// The look of the app's sheets: the glass the system gives a sheet, a grabber, and as tall
+    /// as their content.
     func organizerSheet() -> some View {
         padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.top, 28)
             .padding(.bottom, 12)
             .frame(maxWidth: .infinity)
-            .background(.paper)
             .presentationDragIndicator(.visible)
-            .presentationBackground(.paper)
     }
 }
 
@@ -316,7 +310,6 @@ struct FittedSheet<Content: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(.paper)
         .presentationDetents([.height(height)])
     }
 }

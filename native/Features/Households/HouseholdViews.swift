@@ -169,8 +169,7 @@ struct HouseholdSettingsView: View {
     @State private var confirmDelete = false
 
     private var isAdmin: Bool {
-        let me = Backend.userID?.uuidString.lowercased()
-        return members.first { $0.userId == me }?.isAdmin ?? false
+        session.household?.isManaged ?? false
     }
 
     var body: some View {
@@ -195,7 +194,7 @@ struct HouseholdSettingsView: View {
                                 .font(.caption).foregroundStyle(.inkMuted)
                         }
                         Spacer()
-                        if isAdmin, member.userId != Backend.userID?.uuidString.lowercased() {
+                        if isAdmin, member.userId != Backend.userID, member.role != "owner" {
                             Button("Entfernen", role: .destructive) { remove(member) }
                                 .buttonStyle(.borderless)
                         }
@@ -223,6 +222,22 @@ struct HouseholdSettingsView: View {
                 NavigationLink(value: Route.categories) {
                     Label("Kategorien und Schlagworte", systemImage: "square.grid.2x2")
                 }
+            }
+            .surfaceRows()
+
+            Section {
+                Toggle("Neue Gegenstände ausblenden, wenn sie aufgebraucht sind", isOn: Binding(
+                    get: { session.household?.hideEmptyItems ?? false },
+                    set: { setHideEmptyItems($0) }
+                ))
+                .disabled(!isAdmin)
+                NavigationLink(value: Route.usedUp) {
+                    Label("Aufgebraucht und ausgeblendet", systemImage: "archivebox")
+                }
+            } header: {
+                Text("Aufgebrauchte Gegenstände")
+            } footer: {
+                Text("Ist das letzte Stück verbraucht, verschenkt oder sonst weg, bleibt ein Gegenstand als leer in der Liste oder verschwindet daraus. Das lässt sich für jeden Gegenstand einzeln ändern.")
             }
             .surfaceRows()
 
@@ -282,6 +297,14 @@ struct HouseholdSettingsView: View {
         let newName = name.trimmingCharacters(in: .whitespaces)
         run(String(localized: "Der Name konnte nicht geändert werden.")) {
             try await HouseholdAPI.rename(household.id, to: newName)
+            await session.loadHouseholds()
+        }
+    }
+
+    private func setHideEmptyItems(_ hide: Bool) {
+        guard let household = session.household else { return }
+        run(String(localized: "Die Einstellung konnte nicht gespeichert werden.")) {
+            try await HouseholdAPI.setHideEmptyItems(household.id, to: hide)
             await session.loadHouseholds()
         }
     }
@@ -415,5 +438,77 @@ struct CategoriesView: View {
 
     private func deleteTag(_ tag: LabelEntry) {
         run { _ in try await InventoryAPI.deleteTag(tag.id) }
+    }
+}
+
+/// The used-up items that left the lists: open one to refill it, or delete it for good.
+struct UsedUpView: View {
+    @Environment(Session.self) private var session
+
+    @State private var items: [Item] = []
+    @State private var isLoading = true
+    @State private var toDelete: Item?
+    @State private var failure: String?
+
+    var body: some View {
+        List {
+            if !items.isEmpty {
+                Section {
+                    ForEach(items) { item in
+                        NavigationLink(value: Route.item(item.id)) {
+                            EntityRow(symbol: Symbol.item, title: item.title,
+                                      subtitle: String(localized: "aufgebraucht"), code: item.code)
+                        }
+                        .accessibilityIdentifier("used-up-\(item.title)")
+                        .swipeActions {
+                            Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = item }
+                        }
+                    }
+                } footer: {
+                    Text("Auffüllen holt einen Gegenstand in die Listen zurück. Löschen entfernt ihn mit seinem Verlauf.")
+                }
+                .surfaceRows()
+            }
+        }
+        .listStyle(.insetGrouped)
+        .paperBackground()
+        .overlay {
+            if isLoading, items.isEmpty {
+                ProgressView()
+            } else if items.isEmpty {
+                ContentUnavailableView(
+                    "Nichts ausgeblendet", systemImage: "archivebox",
+                    description: Text("Hier stehen Gegenstände, die aufgebraucht sind und die Listen verlassen haben."))
+                    .allowsHitTesting(false)
+            }
+        }
+        .navigationTitle("Aufgebraucht")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: session.revision) { await load() }
+        .confirmationDialog(
+            "Gegenstand löschen?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Löschen", role: .destructive) {
+                guard let item = toDelete else { return }
+                Task {
+                    do {
+                        try await InventoryAPI.deleteItem(item.id)
+                        session.touch()
+                    } catch {
+                        failure = String(localized: "Der Gegenstand konnte nicht gelöscht werden.")
+                    }
+                }
+            }
+        } message: {
+            Text("Der Gegenstand verschwindet mit seinem Verlauf und seinen Fotos.")
+        }
+        .failureAlert($failure)
+    }
+
+    private func load() async {
+        guard let household = session.household else { return }
+        items = (try? await InventoryAPI.usedUpItems(household: household.id)) ?? items
+        isLoading = false
     }
 }

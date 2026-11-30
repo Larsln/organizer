@@ -3,11 +3,11 @@ import SwiftUI
 /// The corner radii of content the app draws itself.
 enum Corner {
     /// Fields and thumbnails.
-    static let field: CGFloat = 12
+    static let field: CGFloat = 16
     /// Tiles and compact cards.
-    static let tile: CGFloat = 16
-    /// Cards.
-    static let card: CGFloat = 20
+    static let tile: CGFloat = 12
+    /// Cards; the radius the system gives the groups of a list.
+    static let card: CGFloat = 26
 }
 
 extension Shape where Self == RoundedRectangle {
@@ -37,11 +37,15 @@ extension View {
         listRowBackground(Color.surface)
     }
 
-    /// Draws content on a filled, rounded shape with a hairline around it.
+    /// Draws content on a filled, rounded shape, like a group of a list.
     func surface(_ fill: Color = .surface, in shape: RoundedRectangle = .card) -> some View {
         background(fill, in: shape)
-            .overlay {
-                shape.strokeBorder(.line)
-            }
+    }
+
+    /// A row of a list that is not a card: no background, no separator.
+    func bareRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
     }
 }

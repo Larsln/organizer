@@ -37,7 +37,9 @@ struct ItemRow: View {
                     }
                 } label: {
                     Image(systemName: available > 0 ? "tray.and.arrow.up" : "arrow.uturn.backward")
-                        .frame(width: 44, height: 44)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 40, height: 40)
+                        .background(.well, in: .circle)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(available > 0 ? "Entnehmen" : "Zurücklegen")
@@ -62,29 +64,38 @@ struct BoxRow: View {
     }
 }
 
-/// The plus of a screen: its choices open in a small menu right at the button.
-struct AddMenu: View {
-    let entries: [MenuEntry]
-    @State private var isOpen = false
-
-    var body: some View {
-        Button {
-            isOpen = true
-        } label: {
-            Image(systemName: "plus").font(.title3.weight(.semibold))
-                .frame(width: 54, height: 54)
-                .foregroundStyle(.ink)
-                .background(.surface, in: .tile)
-                .overlay { RoundedRectangle.tile.strokeBorder(.line) }
+extension View {
+    /// What can be done with an item from its row: swipe or press and hold.
+    func itemActions(
+        _ item: Item, place: Place?, snapshot: OutSnapshot, onPrint: ((Item) -> Void)? = nil,
+        onAction: @escaping (StockSheet) -> Void
+    ) -> some View {
+        let movable = max((item.placeQuantity ?? item.quantity) - snapshot.out(item: item.id, from: place), 1)
+        return swipeActions(edge: .trailing) {
+            Button("Verschieben", systemImage: "arrow.right") { onAction(.move(item, max: movable)) }
+                .tint(.accent)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Hinzufügen")
-        .accessibilityIdentifier("add-button")
-        .menuPopover(isPresented: $isOpen, entries: entries)
+        .contextMenu {
+            Button("Verschieben", systemImage: "arrow.right") { onAction(.move(item, max: movable)) }
+            if let onPrint {
+                Button("Etikett drucken", systemImage: "printer") { onPrint(item) }
+            }
+        }
+    }
+
+    /// What can be done with a box from its row: swipe or press and hold.
+    func boxActions(_ box: Box, onAction: @escaping (StockSheet) -> Void) -> some View {
+        swipeActions(edge: .trailing) {
+            Button("Verschieben", systemImage: "arrow.right") { onAction(.moveBox(box)) }
+                .tint(.accent)
+        }
+        .contextMenu {
+            Button("Verschieben", systemImage: "arrow.right") { onAction(.moveBox(box)) }
+        }
     }
 }
 
-/// The contents of a place as one list: boxes first, then items.
+/// The contents of a place as one section of a list: boxes first, then items.
 struct ContentsList: View {
     let boxes: [Box]
     let items: [Item]
@@ -94,31 +105,31 @@ struct ContentsList: View {
     let onPrintItem: (Item) -> Void
 
     var body: some View {
-        SectionTitle("Inhalt")
-        if boxes.isEmpty, items.isEmpty {
-            Text("Hier liegt noch nichts.").font(.subheadline).foregroundStyle(.inkMuted).padding(.horizontal, 4)
-        } else {
-            Text(summary).font(.subheadline).foregroundStyle(.inkMuted).padding(.horizontal, 4)
-        }
-        ForEach(boxes) { box in
-            NavigationLink(value: Route.box(box.id)) { BoxRow(box: box, snapshot: snapshot) }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button("Verschieben", systemImage: "arrow.right") { onAction(.moveBox(box)) }
-                }
-        }
-        ForEach(items) { item in
-            NavigationLink(value: Route.item(item.id)) {
-                ItemRow(item: item, place: place, snapshot: snapshot, onAction: onAction)
+        Section {
+            if boxes.isEmpty, items.isEmpty {
+                Text("Hier liegt noch nichts.").foregroundStyle(.inkMuted)
             }
-            .buttonStyle(.plain)
-            .contextMenu {
-                Button("Verschieben", systemImage: "arrow.right") {
-                    onAction(.move(item, max: max((item.placeQuantity ?? item.quantity) - snapshot.out(item: item.id, from: place), 1)))
-                }
-                Button("Etikett drucken", systemImage: "printer") { onPrintItem(item) }
+            ForEach(boxes) { box in
+                NavigationLink(value: Route.box(box.id)) { BoxRow(box: box, snapshot: snapshot) }
+                    .boxActions(box, onAction: onAction)
             }
+            ForEach(items) { item in
+                NavigationLink(value: Route.item(item.id)) {
+                    ItemRow(item: item, place: place, snapshot: snapshot, onAction: onAction)
+                }
+                .itemActions(item, place: place, snapshot: snapshot, onPrint: onPrintItem, onAction: onAction)
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Inhalt").sectionHeadingStyle()
+                Spacer()
+                if !boxes.isEmpty || !items.isEmpty {
+                    Text(summary).font(.subheadline).foregroundStyle(.inkMuted)
+                }
+            }
+            .textCase(nil)
         }
+        .surfaceRows()
     }
 
     private var summary: String {
@@ -158,44 +169,38 @@ struct CabinetView: View {
     var body: some View {
         Group {
             if let cabinet {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Image(systemName: Symbol.cabinet).font(.title2).foregroundStyle(.inkMuted)
-                                .frame(width: 52, height: 52).background(.sunken, in: .tile)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(cabinet.title).contentTitleStyle()
-                                HStack(spacing: 8) {
-                                    CodeBadge(code: cabinet.code)
-                                    if !cabinet.location.isEmpty {
-                                        Label(cabinet.location, systemImage: "mappin").font(.subheadline).foregroundStyle(.inkMuted)
+                List {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                CodeBadge(code: cabinet.code, large: true)
+                                if !cabinet.location.isEmpty {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "mappin")
+                                        Text(cabinet.location)
                                     }
+                                    .font(.subheadline)
+                                    .foregroundStyle(.inkMuted)
                                 }
                             }
+                            if !cabinet.description.isEmpty {
+                                Text(cabinet.description).font(.subheadline).foregroundStyle(.inkMuted)
+                            }
                         }
-                        if !cabinet.description.isEmpty {
-                            Text(cabinet.description).font(.subheadline).foregroundStyle(.inkMuted)
-                        }
-                        ContentsList(
-                            boxes: boxes, items: items, place: Place(cabinetId: cabinetId), snapshot: snapshot,
-                            onAction: { stockSheet = $0 },
-                            onPrintItem: { item in
-                                printingItem = true
-                                printing = LabelContent(data: item.entityCode.text, code: item.code, title: item.title)
-                            })
                     }
-                    .padding(16)
+                    .bareRow()
+                    ContentsList(
+                        boxes: boxes, items: items, place: Place(cabinetId: cabinetId), snapshot: snapshot,
+                        onAction: { stockSheet = $0 },
+                        onPrintItem: { item in
+                            printingItem = true
+                            printing = LabelContent(data: item.entityCode.text, code: item.code, title: item.title)
+                        })
                 }
+                .listStyle(.insetGrouped)
+                .listSectionSpacing(.compact)
+                .paperBackground()
                 .refreshable { await load() }
-                .safeAreaInset(edge: .bottom) {
-                    BottomBar {
-                        AddMenu(entries: [
-                            MenuEntry("add-items", String(localized: "Gegenstände hinzufügen"), symbol: Symbol.item) { isQuickAdding = true },
-                            MenuEntry("add-box", String(localized: "Kiste anlegen"), symbol: Symbol.box) { form = .newBox(Place(cabinetId: cabinetId)) },
-                        ])
-                        Spacer()
-                    }
-                }
             } else if loadFailed {
                 ContentUnavailableView("Der Schrank konnte nicht geladen werden", systemImage: "exclamationmark.triangle")
             } else {
@@ -204,7 +209,7 @@ struct CabinetView: View {
         }
         .paperScreen()
         .navigationTitle(cabinet?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let cabinet {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -218,6 +223,13 @@ struct CabinetView: View {
                         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
+                ToolbarItem(placement: .bottomBar) {
+                    AddMenu(entries: [
+                        MenuEntry("add-items", String(localized: "Gegenstände hinzufügen"), symbol: Symbol.item) { isQuickAdding = true },
+                        MenuEntry("add-box", String(localized: "Kiste anlegen"), symbol: Symbol.box) { form = .newBox(Place(cabinetId: cabinetId)) },
+                    ])
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
             }
         }
         .task(id: session.revision) { await load() }
@@ -297,71 +309,56 @@ struct BoxView: View {
     var body: some View {
         Group {
             if let box {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Image(systemName: Symbol.box).font(.title2).foregroundStyle(.inkMuted)
-                                .frame(width: 52, height: 52).background(.sunken, in: .tile)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(box.title).contentTitleStyle()
-                                HStack(spacing: 8) {
-                                    CodeBadge(code: box.code)
-                                    if removal != nil {
-                                        Label("unterwegs", systemImage: Symbol.out).font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.out)
+                List {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                CodeBadge(code: box.code, large: true)
+                                if removal != nil {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: Symbol.out)
+                                        Text("unterwegs")
                                     }
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.out)
                                 }
                             }
+                            if !box.description.isEmpty {
+                                Text(box.description).font(.subheadline).foregroundStyle(.inkMuted)
+                            }
                         }
+                    }
+                    .bareRow()
+                    Section {
                         // Where the box stands: tap to go there.
                         Button {
                             if let parent { navigator.open(parent.route) } else { stockSheet = .moveBox(box) }
                         } label: {
-                            HStack {
-                                Image(systemName: "mappin.and.ellipse")
+                            HStack(spacing: 12) {
+                                Label("Ort", systemImage: "mappin.and.ellipse").foregroundStyle(.ink)
+                                Spacer(minLength: 8)
                                 Text(parent.map { "\($0.code) · \($0.title)" } ?? String(localized: "Ohne festen Ort"))
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption)
+                                    .foregroundStyle(.inkMuted).lineLimit(1)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
-                            .foregroundStyle(.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 44)
-                            .background(.sunken, in: .field)
+                            .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("box-place")
-                        if !box.description.isEmpty {
-                            Text(box.description).font(.subheadline).foregroundStyle(.inkMuted)
-                        }
-                        ContentsList(
-                            boxes: boxes, items: items, place: Place(boxId: boxId), snapshot: snapshot,
-                            onAction: { stockSheet = $0 },
-                            onPrintItem: { item in
-                                printingItem = true
-                                printing = LabelContent(data: item.entityCode.text, code: item.code, title: item.title)
-                            })
                     }
-                    .padding(16)
+                    .surfaceRows()
+                    ContentsList(
+                        boxes: boxes, items: items, place: Place(boxId: boxId), snapshot: snapshot,
+                        onAction: { stockSheet = $0 },
+                        onPrintItem: { item in
+                            printingItem = true
+                            printing = LabelContent(data: item.entityCode.text, code: item.code, title: item.title)
+                        })
                 }
+                .listStyle(.insetGrouped)
+                .listSectionSpacing(.compact)
+                .paperBackground()
                 .refreshable { await load() }
-                .safeAreaInset(edge: .bottom) {
-                    BottomBar {
-                        AddMenu(entries: [
-                            MenuEntry("add-items", String(localized: "Gegenstände hinzufügen"), symbol: Symbol.item) { isQuickAdding = true },
-                            MenuEntry("add-box", String(localized: "Kiste anlegen"), symbol: Symbol.box) { form = .newBox(Place(boxId: boxId)) },
-                        ])
-                        Button("Verschieben") { stockSheet = .moveBox(box) }
-                            .buttonStyle(.secondary)
-                            .accessibilityIdentifier("box-move")
-                        if removal == nil {
-                            Button("Entnehmen", systemImage: "tray.and.arrow.up") { confirmTakeOut = true }
-                                .buttonStyle(.primary)
-                        } else {
-                            Button("Zurückstellen", systemImage: "arrow.uturn.backward", action: putBack)
-                                .buttonStyle(.primary)
-                        }
-                    }
-                }
             } else if loadFailed {
                 ContentUnavailableView("Die Kiste konnte nicht geladen werden", systemImage: "exclamationmark.triangle")
             } else {
@@ -370,7 +367,7 @@ struct BoxView: View {
         }
         .paperScreen()
         .navigationTitle(box?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let box {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -382,6 +379,31 @@ struct BoxView: View {
                         Button("Bearbeiten", systemImage: "pencil") { form = .editBox(box) }
                         Divider()
                         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    AddMenu(entries: [
+                        MenuEntry("add-items", String(localized: "Gegenstände hinzufügen"), symbol: Symbol.item) { isQuickAdding = true },
+                        MenuEntry("add-box", String(localized: "Kiste anlegen"), symbol: Symbol.box) { form = .newBox(Place(boxId: boxId)) },
+                    ])
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Verschieben") { stockSheet = .moveBox(box) }
+                        .accessibilityIdentifier("box-move")
+                }
+                ToolbarSpacer(.fixed, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    if removal == nil {
+                        Button { confirmTakeOut = true } label: {
+                            BarLabel("Entnehmen", systemImage: Symbol.out)
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else {
+                        Button(action: putBack) {
+                            BarLabel("Zurückstellen", systemImage: "arrow.uturn.backward")
+                        }
+                        .buttonStyle(.glassProminent)
                     }
                 }
             }
@@ -561,9 +583,11 @@ struct PlaceForm: View {
             .navigationTitle(heading)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern", action: save)
+                    Button("Speichern", systemImage: "checkmark", action: save)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isBusy)
                         .accessibilityIdentifier("place-save")
                 }
@@ -630,6 +654,7 @@ struct ItemEditView: View {
     @State private var description = ""
     @State private var barcode = ""
     @State private var categories: Set<String> = []
+    @State private var hideWhenEmpty = false
     @State private var isScanning = false
     @State private var isBusy = false
     @State private var failure: String?
@@ -664,15 +689,30 @@ struct ItemEditView: View {
                     }
                     .surfaceRows()
                 }
+                Section {
+                    Picker("Wenn aufgebraucht", selection: $hideWhenEmpty) {
+                        Text("Als leer anzeigen").tag(false)
+                        Text("Aus den Listen nehmen").tag(true)
+                    }
+                    .accessibilityIdentifier("item-when-empty")
+                } footer: {
+                    Text(hideWhenEmpty
+                        ? "Ist das letzte Stück weg, verschwindet der Gegenstand aus den Listen. Du findest ihn in den Haushaltseinstellungen wieder; Auffüllen holt ihn zurück."
+                        : "Ist das letzte Stück weg, bleibt der Gegenstand als leer an seinem Platz, bis du ihn auffüllst.")
+                }
+                .surfaceRows()
             }
             .paperBackground()
             .navigationTitle("Gegenstand bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern", action: save)
+                    Button("Speichern", systemImage: "checkmark", action: save)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isBusy)
+                        .accessibilityIdentifier("item-save")
                 }
             }
         }
@@ -681,6 +721,7 @@ struct ItemEditView: View {
             description = item.description
             barcode = item.externalBarcode
             categories = Set(item.categories)
+            hideWhenEmpty = item.hideWhenEmpty
         }
         .sheet(isPresented: $isScanning) {
             ScanSheet(title: String(localized: "Produktcode scannen")) { text in
@@ -697,7 +738,8 @@ struct ItemEditView: View {
             do {
                 try await InventoryAPI.updateItem(
                     item, title: title.trimmingCharacters(in: .whitespaces), description: description,
-                    categories: categories.sorted(), externalBarcode: barcode.trimmingCharacters(in: .whitespaces))
+                    categories: categories.sorted(), externalBarcode: barcode.trimmingCharacters(in: .whitespaces),
+                    hideWhenEmpty: hideWhenEmpty)
                 session.touch()
                 onChange()
                 dismiss()

@@ -14,6 +14,8 @@ extension ShapeStyle where Self == Color {
     static var surface: Color { Color("Surface") }
     /// Wells: fields the app draws itself.
     static var sunken: Color { Color("Sunken") }
+    /// A see-through fill for fields, chips and quiet buttons; it works on paper, on cards and on glass.
+    static var well: Color { Color("Ink").opacity(0.07) }
     /// Hairlines and the borders of cards.
     static var line: Color { Color("Line") }
     /// Text.

@@ -56,6 +56,7 @@ struct RootView: View {
                         case .households: HouseholdListView()
                         case .invitations: InvitationsView()
                         case .categories: CategoriesView()
+                        case .usedUp: UsedUpView()
                         }
                     }
                 }

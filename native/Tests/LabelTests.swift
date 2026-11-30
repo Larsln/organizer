@@ -94,22 +94,11 @@ struct CodeTests {
         #expect(EntityCode("ORG:B:") == nil)
     }
 
-    @Test func removalReasonsKeepTheirNote() {
-        #expect(RemovalReason.consumed.encode() == "consumed")
-        #expect(RemovalReason.gifted.encode(note: "  Anna ") == "gifted:Anna")
-        let parsed = RemovalReason.parse("gifted:Anna: zum Geburtstag")
-        #expect(parsed.reason == .gifted)
-        #expect(parsed.note == "Anna: zum Geburtstag")
-        #expect(RemovalReason.parse("kaputt gegangen").reason == nil)
-        #expect(RemovalReason.parse("kaputt gegangen").note == "kaputt gegangen")
-    }
-
     @Test func aBoxCannotMoveIntoItselfOrItsContents() throws {
         func box(_ id: String, parent: String? = nil) throws -> Box {
-            let parentJSON = parent.map { "[{\"parent_box_id\": \"\($0)\"}]" } ?? "[]"
             let json = """
-                {"id": "\(id)", "household_id": "h", "container_number": "1", "title": "\(id)", \
-                "description": "", "box_in_box": \(parentJSON)}
+                {"id": "\(id)", "household_id": "h", "number": 1, "title": "\(id)", "description": "", \
+                "categories": [], "cabinet_id": null, "parent_box_id": \(parent.map { "\"\($0)\"" } ?? "null")}
                 """
             return try Backend.decoder.decode(Box.self, from: Data(json.utf8))
         }
@@ -117,5 +106,44 @@ struct CodeTests {
         #expect(InventoryAPI.targets(for: nil, among: boxes).count == 4)
         #expect(InventoryAPI.targets(for: "crate", among: boxes).map(\.id) == ["other"])
         #expect(InventoryAPI.targets(for: "tray", among: boxes).map(\.id) == ["crate", "other"])
+    }
+
+    @Test func answersOfTheServerAreRead() throws {
+        let item = try Backend.decoder.decode(Item.self, from: Data("""
+            {"id": "i", "household_id": "h", "number": 100, "title": "Hammer", "description": "", \
+            "external_barcode": "", "categories": ["Werkzeug"], "tags": [], "quantity": 3, \
+            "cabinet_id": "c", "box_id": null, "place_quantity": null, "hide_when_empty": true}
+            """.utf8))
+        #expect(item.code == "2S")
+        #expect(item.quantity == 3)
+        #expect(item.hideWhenEmpty)
+        #expect(!item.hasLeftTheLists, "it still has pieces")
+        #expect(item.cabinetId == "c")
+        #expect(item.placeQuantity == nil)
+
+        let history = try Backend.decoder.decode([HistoryEntry].self, from: Data("""
+            [{"kind": "gone", "at": "2026-11-29T05:45:29.000000Z", "quantity": 2, "reason": "gifted", "note": "Anna"},
+             {"kind": "taken_out", "at": "2026-11-28T05:45:29Z", "quantity": 2, "reason": null, "note": ""},
+             {"kind": "gone", "at": "2026-11-27T05:45:29Z", "quantity": 1, "reason": "recycled", "note": ""}]
+            """.utf8))
+        #expect(history.map(\.kind) == [.gone, .takenOut, .gone])
+        #expect(history[0].reason == .gifted)
+        #expect(history[0].note == "Anna")
+        // A reason a newer server knows and this app does not is shown without one.
+        #expect(history[2].reason == nil)
+
+        let expiring = try Backend.decoder.decode([ExpiringItem].self, from: Data("""
+            [{"item_id": "i", "title": "Milch", "date": "2027-03-14"}]
+            """.utf8))
+        #expect(Timestamps.dayText(expiring[0].date) == "2027-03-14")
+    }
+
+    @Test func enteredValuesBecomeWhatTheServerStores() {
+        #expect(FieldInput.text("  Ocker ").value == .string("Ocker"))
+        #expect(FieldInput.text("   ").value == nil)
+        #expect(FieldInput.number("2,5").value == .double(2.5))
+        #expect(FieldInput.number("viel").value == nil)
+        #expect(FieldInput.boolean(false).value == .bool(false))
+        #expect(Place(cabinetId: "c").row == ["cabinet_id": .string("c"), "box_id": .null])
     }
 }

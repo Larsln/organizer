@@ -14,7 +14,6 @@ struct ItemView: View {
     @State private var suggested: [FieldDefinition] = []
     @State private var history: [HistoryEntry] = []
     @State private var photos: [ItemPhoto] = []
-    @State private var photoURLs: [String: URL] = [:]
     @State private var loadFailed = false
 
     @State private var stockSheet: StockSheet?
@@ -47,7 +46,7 @@ struct ItemView: View {
         }
         .paperScreen()
         .navigationTitle(item?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let item {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -61,6 +60,36 @@ struct ItemView: View {
                         }
                         Divider()
                         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Verschieben") { stockSheet = .move(item, max: max(item.quantity - out, 1)) }
+                        .accessibilityIdentifier("item-move")
+                }
+                ToolbarSpacer(.fixed, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    if item.quantity == 0 {
+                        Button {
+                            amountText = ""
+                            isRefilling = true
+                        } label: {
+                            BarLabel("Auffüllen", systemImage: "plus")
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else if out >= item.quantity {
+                        Button {
+                            stockSheet = .putBack(item, removals, writeOff: false)
+                        } label: {
+                            BarLabel("Zurücklegen", systemImage: "arrow.uturn.backward")
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else {
+                        Button { stockSheet = .takeOut(item, nil) } label: {
+                            BarLabel("Entnehmen", systemImage: Symbol.out)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .accessibilityIdentifier("item-takeout")
                     }
                 }
             }
@@ -87,7 +116,7 @@ struct ItemView: View {
                 guard let item else { return }
                 Task {
                     do {
-                        try await InventoryAPI.addPhoto(item: item.id, household: item.householdId, jpeg: data)
+                        try await InventoryAPI.addPhoto(item: item.id, jpeg: data)
                         await load()
                     } catch {
                         failure = String(localized: "Das Foto konnte nicht hochgeladen werden.")
@@ -139,7 +168,7 @@ struct ItemView: View {
                     ScrollView(.horizontal) {
                         HStack(spacing: 10) {
                             ForEach(photos) { photo in
-                                AsyncImage(url: photoURLs[photo.storagePath]) { image in
+                                AsyncImage(url: photo.url) { image in
                                     image.resizable().scaledToFill()
                                 } placeholder: {
                                     Color.sunken
@@ -157,22 +186,21 @@ struct ItemView: View {
                     .padding(.horizontal, -16)
                 }
 
-                HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).contentTitleStyle()
-                    Spacer()
+                // The name is the title of the page; below it the code and what the item is filed under.
+                FlowLayout(spacing: 6) {
                     CodeBadge(code: item.code, large: true)
-                }
-                if !item.categories.isEmpty || !item.tags.isEmpty {
-                    FlowLayout(spacing: 6) {
-                        ForEach(item.categories + item.tags, id: \.self) { name in
-                            Text(name).font(.caption.weight(.medium)).foregroundStyle(.inkMuted)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(.sunken, in: .capsule)
-                        }
+                    ForEach(item.categories + item.tags, id: \.self) { name in
+                        Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.inkMuted)
+                            .padding(.horizontal, 11).padding(.vertical, 4)
+                            .background(.well, in: .capsule)
                     }
                 }
                 if !item.description.isEmpty {
                     Text(item.description).font(.subheadline).foregroundStyle(.inkMuted)
+                }
+                if item.hasLeftTheLists {
+                    ConsequenceNote(text: String(localized: "Aufgebraucht und nicht mehr in den Listen. Auffüllen holt den Gegenstand zurück."))
+                        .accessibilityIdentifier("item-left-lists")
                 }
 
                 StockCard(
@@ -187,7 +215,10 @@ struct ItemView: View {
                 HStack {
                     Text("Eigenschaften").sectionHeadingStyle()
                     Spacer()
-                    Button("Hinzufügen") { fieldSheet = .add(preselect: nil) }
+                    Button("Hinzufügen", systemImage: "plus") { fieldSheet = .add(preselect: nil) }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
                         .accessibilityIdentifier("field-add")
                 }
                 .padding(.top, 8)
@@ -197,35 +228,13 @@ struct ItemView: View {
                     fieldSheet = .add(preselect: field)
                 }
 
-                SectionTitle("Verlauf")
+                SectionTitle("Verlauf").padding(.top, 8)
                 HistoryCard(entries: history)
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
         .refreshable { await load() }
-        .safeAreaInset(edge: .bottom) {
-            BottomBar {
-                Button("Verschieben") { stockSheet = .move(item, max: max(item.quantity - out, 1)) }
-                    .buttonStyle(.secondary)
-                    .accessibilityIdentifier("item-move")
-                if item.quantity == 0 {
-                    Button("Auffüllen", systemImage: "plus") {
-                        amountText = ""
-                        isRefilling = true
-                    }
-                    .buttonStyle(.primary)
-                } else if out >= item.quantity {
-                    Button("Zurücklegen", systemImage: "arrow.uturn.backward") {
-                        stockSheet = .putBack(item, removals, writeOff: false)
-                    }
-                    .buttonStyle(.primary)
-                } else {
-                    Button("Entnehmen", systemImage: "tray.and.arrow.up") { stockSheet = .takeOut(item, nil) }
-                        .buttonStyle(.primary)
-                        .accessibilityIdentifier("item-takeout")
-                }
-            }
-        }
     }
 
     private func load() async {
@@ -247,7 +256,6 @@ struct ItemView: View {
         suggested = ((try? await FieldsAPI.categoryFields(item: itemId)) ?? []).filter { !used.contains($0.id) }
         history = (try? await StockAPI.history(item: itemId)) ?? []
         photos = (try? await InventoryAPI.photos(item: itemId)) ?? []
-        photoURLs = (try? await InventoryAPI.photoURLs(photos)) ?? [:]
     }
 
     private func changeStock(by amount: Int) {
@@ -298,6 +306,8 @@ struct StockCard: View {
                     .accessibilityIdentifier("stock-summary")
                 Spacer()
                 Button("Auffüllen", action: onRefill)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
             }
             if total > 0 {
                 bar.frame(height: 10)
@@ -607,7 +617,7 @@ struct FieldSheet: View {
                     .accessibilityIdentifier("field-save")
                 if existing != nil {
                     Button("Eigenschaft entfernen", role: .destructive, action: remove)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .disabled(isBusy)
                 }
             }
@@ -664,7 +674,7 @@ struct FieldSheet: View {
     }
 
     private func save() {
-        guard let columns = input.columns else {
+        guard let value = input.value else {
             message = String(localized: "Bitte einen gültigen Wert eingeben.")
             return
         }
@@ -689,9 +699,9 @@ struct FieldSheet: View {
                         unit: newKind == .number ? newUnit : "",
                         role: newKind == .date && isExpiry ? FieldDefinition.expiryRole : nil)
                 }
-                try await FieldsAPI.set(item: item.id, field: field.id, to: columns)
+                try await FieldsAPI.set(item: item.id, field: field.id, to: value)
                 if askForCategory {
-                    try await FieldsAPI.link(field: field.id, household: item.householdId, toCategories: item.categories)
+                    try await FieldsAPI.link(field: field.id, toCategories: item.categories)
                 }
                 onChange()
                 dismiss()

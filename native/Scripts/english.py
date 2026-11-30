@@ -75,8 +75,6 @@ EN = {
     "Das hat nicht geklappt": "That did not work",
     "Das ist ein Haltbarkeitsdatum": "This is a best-before date",
     "Das konnte nicht gespeichert werden.": "That could not be saved.",
-    "Das sind die letzten Stücke. Der Bestand ist danach 0.":
-        "These are the last pieces. The stock will be 0 afterwards.",
     "Datum": "Date",
     "Der Akku des Druckers ist zu schwach.": "The printer battery is too low.",
     "Der Bestand sinkt von %lld auf %lld. Das taucht nicht unter „Unterwegs“ auf.":
@@ -156,13 +154,42 @@ EN = {
     "Gewicht": "Weight",
     "Gib zuerst deine E-Mail-Adresse ein.": "Enter your email address first.",
     "Haltbar bis": "Best before",
+    "Der Server ist nicht erreichbar.": "The server cannot be reached.",
+    "Unter dieser Adresse antwortet kein Organizer-Server.": "No Organizer server answers at this address.",
+    "https://organizer.example.org": "https://organizer.example.org",
+    "Als leer anzeigen": "Show as empty",
+    "Aufgebraucht und ausgeblendet": "Used up and hidden",
+    "Aufgebraucht und nicht mehr in den Listen. Auffüllen holt den Gegenstand zurück.":
+        "Used up and no longer in the lists. Refilling brings the item back.",
+    "Aufgebrauchte Gegenstände": "Used-up items",
+    "Auffüllen holt einen Gegenstand in die Listen zurück. Löschen entfernt ihn mit seinem Verlauf.":
+        "Refilling brings an item back into the lists. Deleting removes it with its history.",
+    "Aus den Listen nehmen": "Remove from the lists",
+    "Danach aus den Listen nehmen": "Remove from the lists afterwards",
+    "Das sind die letzten Stücke. Der Gegenstand bleibt als leer an seinem Platz.":
+        "These are the last pieces. The item stays in its place as empty.",
+    "Das sind die letzten Stücke. Der Gegenstand verschwindet danach aus den Listen.":
+        "These are the last pieces. The item then leaves the lists.",
+    "Die Einstellung konnte nicht gespeichert werden.": "The setting could not be saved.",
+    "Hier stehen Gegenstände, die aufgebraucht sind und die Listen verlassen haben.":
+        "Items that are used up and have left the lists show here.",
+    "Ist das letzte Stück verbraucht, verschenkt oder sonst weg, bleibt ein Gegenstand als leer in der Liste oder verschwindet daraus. Das lässt sich für jeden Gegenstand einzeln ändern.":
+        "When the last piece is used up, given away or otherwise gone, an item stays in the list as empty or leaves it. This can be changed for each item.",
+    "Ist das letzte Stück weg, bleibt der Gegenstand als leer an seinem Platz, bis du ihn auffüllst.":
+        "When the last piece is gone, the item stays in its place as empty until you refill it.",
+    "Ist das letzte Stück weg, verschwindet der Gegenstand aus den Listen. Du findest ihn in den Haushaltseinstellungen wieder; Auffüllen holt ihn zurück.":
+        "When the last piece is gone, the item leaves the lists. You find it again in the household settings; refilling brings it back.",
+    "Neue Gegenstände ausblenden, wenn sie aufgebraucht sind": "Hide new items once they are used up",
+    "Nichts ausgeblendet": "Nothing hidden",
+    "Wenn aufgebraucht": "When used up",
     "Haushalt": "Household",
+    "in %@": "in %@",
     "Haushalt löschen": "Delete household",
     "Haushalt mit allen Schränken, Kisten und Gegenständen löschen?":
         "Delete the household with all its cabinets, boxes and items?",
     "Haushalt verlassen": "Leave household",
     "Haushalt verlassen?": "Leave household?",
-    "Haushalt wechseln": "Switch household",
+    "Haushalte verwalten": "Manage households",
     "Haushalte": "Households",
     "Haushaltseinstellungen": "Household settings",
     "Heute": "Today",
@@ -234,6 +261,7 @@ EN = {
     "OK": "OK",
     "Ohne festen Ort": "No fixed place",
     "Organizer": "Organizer",
+    "Ort": "Place",
     "Ort wählen": "Choose place",
     "Passwort": "Password",
     "Passwort vergessen?": "Forgot password?",
@@ -243,6 +271,8 @@ EN = {
     "Scannen": "Scan",
     "Schlagworte": "Tags",
     "Schließen": "Close",
+    "Server": "Server",
+    "Server: %@": "Server: %@",
     "Schon ein Konto? Anmelden": "Already have an account? Sign in",
     "Schrank": "Cabinet",
     "Schrank anlegen": "New cabinet",
@@ -254,7 +284,6 @@ EN = {
     "Seriennummer": "Serial number",
     "Speichern": "Save",
     "Suche Brother-Drucker …": "Searching for Brother printers…",
-    "Suche schließen": "Close search",
     "Suchen": "Search",
     "Text": "Text",
     "Tippe den Code vom Etikett unten ein.": "Type the code from the label below.",

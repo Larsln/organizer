@@ -54,12 +54,6 @@ extension View {
         modifier(BrandFontModifier(size: size, relativeTo: style))
     }
 
-    /// The style of a title at the top of content, such as the name of an item.
-    func contentTitleStyle() -> some View {
-        brandFont(size: 28, relativeTo: .title)
-            .foregroundStyle(.ink)
-    }
-
     /// The style of a heading above a group of content.
     func sectionHeadingStyle() -> some View {
         brandFont(size: 20, relativeTo: .title3)

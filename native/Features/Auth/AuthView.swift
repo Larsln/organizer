@@ -13,9 +13,11 @@ struct AuthView: View {
     @State private var isBusy = false
     @State private var message: String?
     @State private var notice: String?
+    @State private var server = Backend.server.absoluteString
+    @State private var isEditingServer = false
     @FocusState private var focus: Field?
 
-    private enum Field { case email, password, repeated }
+    private enum Field { case email, password, repeated, server }
 
     /// True when the app was started by the UI tests.
     private static let isUITest = ProcessInfo.processInfo.arguments.contains("--reset-session")
@@ -27,7 +29,7 @@ struct AuthView: View {
                     .font(.system(size: 40, weight: .semibold))
                     .foregroundStyle(.onAccent)
                     .frame(width: 84, height: 84)
-                    .background(.accent, in: .card)
+                    .glassEffect(.regular.tint(.accent), in: .rect(cornerRadius: 24, style: .continuous))
                     .padding(.top, 48)
                 Text("Organizer").brandFont(size: 34, relativeTo: .largeTitle).foregroundStyle(.ink)
                 Text(mode == .signIn ? "Melde dich an, um dein Inventar zu öffnen." : "Lege ein Konto an.")
@@ -91,6 +93,8 @@ struct AuthView: View {
                         .font(.subheadline)
                         .disabled(isBusy)
                 }
+
+                serverSection.padding(.top, 12)
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: 480)
@@ -98,6 +102,45 @@ struct AuthView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .paperScreen()
+    }
+
+    /// Which server the app talks to. Shown small: most people never change it.
+    @ViewBuilder private var serverSection: some View {
+        if isEditingServer {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Server").font(.subheadline.weight(.semibold)).foregroundStyle(.inkMuted)
+                TextField("https://organizer.example.org", text: $server)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($focus, equals: .server)
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("auth-server")
+                    .fieldStyle()
+            }
+        } else {
+            Button {
+                withAnimation { isEditingServer = true }
+                focus = .server
+            } label: {
+                Text("Server: \(Backend.server.host() ?? server)")
+                    .font(.footnote).foregroundStyle(.inkMuted)
+            }
+            .accessibilityIdentifier("auth-server-change")
+        }
+    }
+
+    /// Makes sure the typed server answers before the account is sent to it.
+    private func confirmServer() async -> Bool {
+        guard isEditingServer, server != Backend.server.absoluteString else { return true }
+        do {
+            try await session.useServer(server)
+            server = Backend.server.absoluteString
+            return true
+        } catch {
+            message = String(localized: "Unter dieser Adresse antwortet kein Organizer-Server.")
+            return false
+        }
     }
 
     /// The password field. In UI tests it is a plain field: a secure field makes the system
@@ -123,21 +166,28 @@ struct AuthView: View {
         message = nil
         notice = nil
         Task {
+            defer { isBusy = false }
+            guard await confirmServer() else { return }
             do {
                 if mode == .signIn {
                     try await session.signIn(email: address, password: password)
                 } else {
                     try await session.signUp(email: address, password: password)
                 }
+            } catch BackendError.unreachable {
+                message = String(localized: "Der Server ist nicht erreichbar.")
             } catch {
                 // The typed address stays, so a mistyped password is one field to fix.
-                message = mode == .signIn
-                    ? String(localized: "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.")
-                    : String(localized: "Das Konto konnte nicht angelegt werden.")
+                if case BackendError.invalid(let reason) = error, mode == .register, !reason.isEmpty {
+                    message = reason
+                } else {
+                    message = mode == .signIn
+                        ? String(localized: "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.")
+                        : String(localized: "Das Konto konnte nicht angelegt werden.")
+                }
                 password = ""
                 repeated = ""
             }
-            isBusy = false
         }
     }
 
@@ -149,6 +199,10 @@ struct AuthView: View {
         }
         isBusy = true
         Task {
+            guard await confirmServer() else {
+                isBusy = false
+                return
+            }
             do {
                 try await session.sendPasswordReset(to: address)
                 notice = String(localized: "Wir haben dir eine E-Mail zum Zurücksetzen geschickt.")
@@ -164,9 +218,8 @@ struct AuthView: View {
 extension View {
     /// The look of a text field the app draws itself.
     func fieldStyle() -> some View {
-        padding(.horizontal, 14)
+        padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .background(.surface, in: .field)
-            .overlay { RoundedRectangle.field.strokeBorder(.line) }
+            .background(.well, in: .field)
     }
 }

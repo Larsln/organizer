@@ -20,11 +20,6 @@ settings:
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
-packages:
-  Supabase:
-    url: https://github.com/supabase/supabase-swift
-    from: "2.55.0"
-
 targets:
   Organizer:
     type: application
@@ -68,10 +63,7 @@ targets:
         UISupportedExternalAccessoryProtocols:
           - com.brother.ptcbp
         BackendURL: $(BACKEND_URL)
-        BackendKey: $(BACKEND_KEY)
     dependencies:
-      - package: Supabase
-        product: Supabase
       - framework: Frameworks/BRLMPrinterKit.xcframework
         embed: true
 

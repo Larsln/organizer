@@ -36,11 +36,15 @@ struct TakeOutSheet: View {
     @State private var comesBack = true
     @State private var reason: RemovalReason = .consumed
     @State private var note = ""
+    @State private var hideAfter = false
     @State private var isLoading = true
     @State private var isBusy = false
     @State private var failure: String?
 
     private var total: Int { locations.reduce(0) { $0 + $1.quantity } }
+
+    /// Whether this takes the last pieces for good, so nothing of the item is left.
+    private var takesTheLast: Bool { !comesBack && available > 0 && total - quantity <= 0 }
 
     private var consequence: String {
         if available < 1 { return String(localized: "Hier ist gerade nichts zu entnehmen.") }
@@ -49,7 +53,11 @@ struct TakeOutSheet: View {
             return String(localized: "Danach: \(total - out) am Platz, \(out) unterwegs. Der Bestand bleibt bei \(total).")
         }
         let left = total - quantity
-        if left <= 0 { return String(localized: "Das sind die letzten Stücke. Der Bestand ist danach 0.") }
+        if left <= 0 {
+            return hideAfter
+                ? String(localized: "Das sind die letzten Stücke. Der Gegenstand verschwindet danach aus den Listen.")
+                : String(localized: "Das sind die letzten Stücke. Der Gegenstand bleibt als leer an seinem Platz.")
+        }
         return String(localized: "Der Bestand sinkt von \(total) auf \(left). Das taucht nicht unter „Unterwegs“ auf.")
     }
 
@@ -76,6 +84,8 @@ struct TakeOutSheet: View {
                     caption: String(localized: "von \(available)"))
                 if available > 2 {
                     Button("Alle \(available)") { withAnimation(.snappy) { quantity = available } }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                         .frame(maxWidth: .infinity)
                         .disabled(quantity == available)
                 }
@@ -99,6 +109,11 @@ struct TakeOutSheet: View {
                 )
                 .fieldStyle()
 
+                if takesTheLast {
+                    Toggle("Danach aus den Listen nehmen", isOn: $hideAfter)
+                        .accessibilityIdentifier("takeout-hide")
+                }
+
                 ConsequenceNote(text: consequence, isOut: comesBack && available > 0)
 
                 Button(action: submit) {
@@ -114,6 +129,7 @@ struct TakeOutSheet: View {
             }
         }
         .task { await load() }
+        .onAppear { hideAfter = item.hideWhenEmpty }
         .failureAlert($failure)
     }
 
@@ -155,7 +171,9 @@ struct TakeOutSheet: View {
                     let place = selected.map { Place(cabinetId: $0.cabinetId, boxId: $0.boxId) } ?? .loose
                     try await StockAPI.takeOut(item: item, quantity: quantity, from: place, note: note)
                 } else {
-                    try await StockAPI.takeForGood(item: item, quantity: quantity, at: selected, reason: reason, note: note)
+                    try await StockAPI.takeForGood(
+                        item: item, quantity: quantity, at: selected, reason: reason, note: note,
+                        hideWhenEmpty: takesTheLast ? hideAfter : nil)
                 }
                 onDone()
                 dismiss()
@@ -218,7 +236,7 @@ struct ReturnSheet: View {
                         .buttonStyle(.secondary)
                         .frame(maxWidth: .infinity)
                     Button("Als weg verbuchen") { withAnimation { writeOff = true } }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Was ist damit passiert?").font(.subheadline.weight(.semibold)).foregroundStyle(.inkMuted)
@@ -229,7 +247,7 @@ struct ReturnSheet: View {
                     Button(String(localized: "\(quantity) als „\(reason.label)“ verbuchen"), action: bookAsGone)
                         .buttonStyle(.primary)
                     Button("Abbrechen") { withAnimation { writeOff = false } }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
             .disabled(isBusy)
@@ -268,14 +286,7 @@ struct ReturnSheet: View {
     }
 
     private func putElsewhere(_ place: Place) {
-        guard let first = removals.first else { return }
-        run {
-            try await StockAPI.putBack(removals, quantity: quantity)
-            // The pieces lie at their source again; move them on from there.
-            try await InventoryAPI.move(
-                item: item, quantity: quantity,
-                from: Place(cabinetId: first.fromCabinetId, boxId: first.fromBoxId), to: place)
-        }
+        run { try await StockAPI.putBack(removals, quantity: quantity, to: place) }
     }
 
     private func bookAsGone() {
