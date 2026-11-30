@@ -9,12 +9,14 @@ APP_BUNDLE_ID = de.larsln.organizer.native
 
 DEVELOPMENT_TEAM = X3632YXR5X
 
-MARKETING_VERSION = 0.6.0
+MARKETING_VERSION = 0.7.0
 CURRENT_PROJECT_VERSION = 1
 
-// The Organizer server the app offers at sign-in; people can name another
-// one there. "//" starts a comment in this file, so the slashes of the URL
-// are split by an empty variable.
-BACKEND_URL = http:/$()/10.100.111.106:8300
+// The Organizer server the app offers at sign-in. Empty for a build that goes
+// to everyone: the app then asks for the address first. For development, set
+// it in Local.xcconfig; "//" starts a comment in these files, so the slashes
+// of the URL are split by an empty variable:
+// BACKEND_URL = http:/$()/192.168.1.10:8300
+BACKEND_URL =
 
 #include? "Local.xcconfig"

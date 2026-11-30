@@ -33,26 +33,43 @@ inside the app container:
 
 ## Running your own server
 
-1. Copy this directory to the server, rename `compose.production.yaml` to
-   `compose.yaml` and `.env.production.example` to `.env`.
-2. Edit `.env`: set `APP_URL` and a database password, then generate the key
-   and put it into `APP_KEY`:
+You need a machine with Docker and its Compose plugin that is always on: a
+home server, a NAS or a rented one.
+
+1. Get this directory onto it and run the set-up with the address the app
+   will reach the server under:
 
    ```sh
-   docker compose build
-   docker compose run --rm --no-deps app php artisan key:generate --show
+   git clone https://github.com/Larsln/organizer.git
+   cd organizer/backend
+   ./setup.sh https://organizer.example.org
    ```
 
-3. Start it: `docker compose up -d`. The database is migrated on start.
-4. Put a reverse proxy with TLS in front of port 8300 and enter its address
-   in the app when signing in.
+   It writes `.env` with a fresh key and database password, builds the image
+   and starts the server on port 8300 (`PORT=8080 ./setup.sh …` for another
+   one). The database is migrated on every start.
+2. Make the server reachable under that address. Inside the home network the
+   app accepts plain `http://<address of the machine>:8300`. From outside,
+   iOS only talks to it over HTTPS with a valid certificate: put a reverse
+   proxy with TLS in front of the port.
+3. Open the app. It asks for the address first, then people create their
+   account there.
 
-People create their account in the app. Set `REGISTRATION_ENABLED=false` once
-everyone has one; after that an administrator adds people with
+The commands below are meant to be run in this directory, with
+`-f compose.production.yaml` after `docker compose`, or after renaming that
+file to `compose.yaml`.
+
+Set `REGISTRATION_ENABLED=false` in `.env` once everyone has an account and
+start again with `docker compose up -d`; after that an administrator adds
+people with
 
 ```sh
 docker compose exec app php artisan user:create someone@example.org
 ```
+
+To update, fetch the new version and run `docker compose up -d --build`.
+What needs a backup: `.env`, and the volumes `db-data` (the database) and
+`storage` (the photos).
 
 The same command sets a new password for an existing account. "Forgot
 password" in the app needs a working `MAIL_*` configuration.

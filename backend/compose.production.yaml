@@ -16,7 +16,7 @@ services:
             # Photos of items.
             - storage:/app/storage/app
         ports:
-            - "8300:80"
+            - "${PORT:-8300}:80"
         depends_on:
             db:
                 condition: service_healthy

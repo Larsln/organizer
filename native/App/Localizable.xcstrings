@@ -501,6 +501,16 @@
         }
       }
     },
+    "Anleitung öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the guide"
+          }
+        }
+      }
+    },
     "Anmelden": {
       "localizations": {
         "en": {
@@ -2551,6 +2561,16 @@
         }
       }
     },
+    "Noch keinen Server? Er läuft mit Docker auf einem eigenen Rechner; die Anleitung beschreibt die Schritte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No server yet? It runs with Docker on a computer of your own; the guide describes the steps."
+          }
+        }
+      }
+    },
     "Notiz": {
       "localizations": {
         "en": {
@@ -2641,6 +2661,16 @@
         }
       }
     },
+    "Organizer speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer keeps your inventory on a server of your choice, for example at your home. Enter its address."
+          }
+        }
+      }
+    },
     "Ort": {
       "localizations": {
         "en": {
@@ -2707,6 +2737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan product code"
+          }
+        }
+      }
+    },
+    "Raum (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room (optional)"
           }
         }
       }
@@ -2951,6 +2991,16 @@
         }
       }
     },
+    "Verbinden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
     "Verbraucht": {
       "localizations": {
         "en": {
@@ -3127,16 +3177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Really sign out?"
-          }
-        }
-      }
-    },
-    "Wo steht er? (optional)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where is it? (optional)"
           }
         }
       }

@@ -192,7 +192,7 @@ extension Inventory {
         return item
     }
 
-    var cabinetsByTitle: [Cabinet] { cabinets.sorted { inTitleOrder($0.title, $1.title) } }
+    var cabinetsByTitle: [Cabinet] { cabinets.sorted { inTitleOrder($0.name, $1.name) } }
     var boxesByTitle: [Box] { boxes.sorted { inTitleOrder($0.title, $1.title) } }
 
     func boxes(inCabinet id: String) -> [Box] { boxesByTitle.filter { $0.cabinetId == id } }
@@ -237,7 +237,7 @@ extension Inventory {
             return ItemLocation(
                 id: location.id, itemId: location.itemId, quantity: location.quantity,
                 cabinetId: location.place.cabinetId, boxId: location.boxId,
-                placeTitle: box?.title ?? cabinet?.title, placeNumber: box?.number ?? cabinet?.number)
+                placeTitle: box?.title ?? cabinet?.name, placeNumber: box?.number ?? cabinet?.number)
         }
     }
 
@@ -245,7 +245,7 @@ extension Inventory {
     var out: OutSnapshot {
         let itemsById = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let boxTitles = Dictionary(boxes.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
-        let cabinetTitles = Dictionary(cabinets.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let cabinetTitles = Dictionary(cabinets.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         return OutSnapshot(
             removals: removals.sorted { $0.removedAt > $1.removedAt }.map { removal in
                 let item = itemsById[removal.itemId]
@@ -268,16 +268,20 @@ extension Inventory {
         out.removals.filter { $0.itemId == itemId }
     }
 
-    /// Cabinets, boxes and items whose title contains the text, or whose label carries it as a
-    /// code; items also by their tags. Things found by their code come first; `direct` is the
+    /// Cabinets, boxes and items whose name contains every word of the text, or whose label
+    /// carries it as a code; items also by their tags. A cabinet's name starts with its room. Things found by their code come first; `direct` is the
     /// thing when the code names exactly one and nothing else matched.
     func search(_ query: String) -> (hits: [SearchHit], direct: SearchHit?) {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return ([], nil) }
         let number = ShortCode.decode(text)
+        let words = text.split(whereSeparator: \.isWhitespace)
 
         func find(_ all: [SearchHit], limit: Int) -> [SearchHit] {
-            all.filter { $0.title.localizedCaseInsensitiveContains(text) || $0.number == number || $0.carries(tag: text) }
+            all.filter { hit in
+                words.allSatisfy { hit.title.localizedCaseInsensitiveContains($0) }
+                    || hit.number == number || hit.carries(tag: text)
+            }
                 .sorted { a, b in
                     let (aByCode, bByCode) = (a.number == number, b.number == number)
                     return aByCode != bByCode ? aByCode : inTitleOrder(a.title, b.title)

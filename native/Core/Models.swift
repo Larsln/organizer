@@ -67,6 +67,14 @@ struct Cabinet: Codable, Identifiable, Hashable, Sendable {
     var containerNumber: String { String(number) }
     var code: String { ShortCode.encode(number) }
     var entityCode: EntityCode { EntityCode(kind: .cabinet, number: containerNumber) }
+
+    /// What the cabinet is called in lists and in the search: its room in front of its title,
+    /// so every bedroom can have a "Kleiderschrank". A title that names the room already
+    /// stands alone.
+    var name: String {
+        let room = location.trimmingCharacters(in: .whitespaces)
+        return room.isEmpty || title.localizedCaseInsensitiveContains(room) ? title : "\(room) \(title)"
+    }
 }
 
 struct Box: Codable, Identifiable, Hashable, Sendable {
@@ -365,7 +373,7 @@ enum SearchHit: Decodable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .cabinet(let c): c.title
+        case .cabinet(let c): c.name
         case .box(let b): b.title
         case .item(let i): i.title
         }

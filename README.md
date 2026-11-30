@@ -12,7 +12,9 @@ Haushalte. Backend ist ein selbst gehostetes Supabase.
   **Laravel-Backend** in [`backend/`](backend/README.md): der neue Stand. Das
   Backend ist wie das von Dinnertime gebaut (Laravel, PostgreSQL, JSON-API
   mit Token pro Gerät) und läuft lokal auf Port 8300. Die Daten aus Supabase
-  lassen sich mit einem Befehl übernehmen, siehe dort.
+  lassen sich mit einem Befehl übernehmen, siehe dort. Einen eigenen Server
+  richtet `backend/setup.sh` ein; die App fragt beim ersten Start nach seiner
+  Adresse.
 
 ## Backend der Flutter-App
 

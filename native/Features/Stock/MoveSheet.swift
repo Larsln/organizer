@@ -36,7 +36,8 @@ struct MoveSheet: View {
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private func matches(_ code: String, _ title: String) -> Bool {
-        code.localizedCaseInsensitiveContains(query) || title.localizedCaseInsensitiveContains(query)
+        code.localizedCaseInsensitiveContains(query)
+            || query.split(whereSeparator: \.isWhitespace).allSatisfy { title.localizedCaseInsensitiveContains($0) }
     }
 
     /// The boxes standing directly in a cabinet.
@@ -56,7 +57,7 @@ struct MoveSheet: View {
     /// The name of the cabinet or box a box stands in.
     private func whereabouts(of box: Box) -> String? {
         if let parent = box.parentBoxId { return boxes.first { $0.id == parent }?.title }
-        return cabinets.first { $0.id == box.cabinetId }?.title
+        return cabinets.first { $0.id == box.cabinetId }?.name
     }
 
     /// Opens everything above the current place, so the row that says "it is here" shows.
@@ -91,7 +92,7 @@ struct MoveSheet: View {
 
                 Section {
                     if isSearching {
-                        ForEach(cabinets.filter { matches($0.code, $0.title) }) { cabinet in
+                        ForEach(cabinets.filter { matches($0.code, $0.name) }) { cabinet in
                             cabinetRow(cabinet)
                         }
                         ForEach(boxes.filter { matches($0.code, $0.title) }) { box in
@@ -155,10 +156,10 @@ struct MoveSheet: View {
 
     private func cabinetRow(_ cabinet: Cabinet) -> some View {
         MoveTargetRow(
-            symbol: Symbol.cabinet, title: cabinet.title, code: cabinet.code,
+            symbol: Symbol.cabinet, title: cabinet.name, code: cabinet.code,
             isCurrent: current.cabinetId == cabinet.id && current.boxId == nil
         ) {
-            pick(Place(cabinetId: cabinet.id), cabinet.title)
+            pick(Place(cabinetId: cabinet.id), cabinet.name)
         }
     }
 
@@ -198,7 +199,7 @@ struct PlaceScanSheet: View {
             let wantsCabinet = EntityCode(text)?.kind == .cabinet
             if !wantsBox, let cabinet = cabinets.first(where: { $0.containerNumber == number }) {
                 guard !(current.cabinetId == cabinet.id && current.boxId == nil) else { return false }
-                onPick(Place(cabinetId: cabinet.id), cabinet.title)
+                onPick(Place(cabinetId: cabinet.id), cabinet.name)
                 return true
             }
             if !wantsCabinet, let box = boxes.first(where: { $0.containerNumber == number }) {

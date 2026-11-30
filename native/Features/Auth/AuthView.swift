@@ -13,8 +13,10 @@ struct AuthView: View {
     @State private var isBusy = false
     @State private var message: String?
     @State private var notice: String?
-    @State private var server = Backend.server.absoluteString
+    @State private var server = Backend.hasServer ? Backend.server.absoluteString : ""
     @State private var isEditingServer = false
+    /// False right after installing: the app first has to learn which server it talks to.
+    @State private var hasServer = Backend.hasServer
     @FocusState private var focus: Field?
 
     private enum Field { case email, password, repeated, server }
@@ -32,6 +34,76 @@ struct AuthView: View {
                     .glassEffect(.regular.tint(.accent), in: .rect(cornerRadius: 24, style: .continuous))
                     .padding(.top, 48)
                 Text("Organizer").brandFont(size: 34, relativeTo: .largeTitle).foregroundStyle(.ink)
+                if hasServer { account } else { serverSetup }
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .paperScreen()
+    }
+
+    /// The first step after installing: naming the server that holds the inventory.
+    @ViewBuilder private var serverSetup: some View {
+        Text("Organizer speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.")
+            .font(.subheadline).foregroundStyle(.inkMuted)
+            .multilineTextAlignment(.center)
+
+        TextField("https://organizer.example.org", text: $server)
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focus, equals: .server)
+            .submitLabel(.go)
+            .onSubmit(connect)
+            .accessibilityIdentifier("auth-server")
+            .fieldStyle()
+
+        if let message {
+            Text(message).font(.subheadline).foregroundStyle(.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("auth-error")
+        }
+
+        Button(action: connect) {
+            if isBusy { ProgressView().tint(.onAccent) } else { Text("Verbinden") }
+        }
+        .buttonStyle(.primary)
+        .disabled(isBusy || server.trimmingCharacters(in: .whitespaces).isEmpty)
+        .accessibilityIdentifier("auth-server-connect")
+
+        VStack(spacing: 6) {
+            Text("Noch keinen Server? Er läuft mit Docker auf einem eigenen Rechner; die Anleitung beschreibt die Schritte.")
+                .font(.footnote).foregroundStyle(.inkMuted)
+                .multilineTextAlignment(.center)
+            Link("Anleitung öffnen", destination: Self.guide).font(.footnote.weight(.semibold))
+        }
+        .padding(.top, 12)
+    }
+
+    /// How to set up a server of one's own.
+    private static let guide = URL(string: "https://github.com/Larsln/organizer/tree/master/backend#running-your-own-server")!
+
+    /// Checks that an Organizer server answers at the typed address, then goes on to the account.
+    private func connect() {
+        guard !server.trimmingCharacters(in: .whitespaces).isEmpty, !isBusy else { return }
+        isBusy = true
+        message = nil
+        Task {
+            defer { isBusy = false }
+            do {
+                try await session.useServer(server)
+                server = Backend.server.absoluteString
+                withAnimation { hasServer = true }
+            } catch {
+                message = String(localized: "Unter dieser Adresse antwortet kein Organizer-Server.")
+            }
+        }
+    }
+
+    /// Signing in or creating an account on the server the app knows.
+    @ViewBuilder private var account: some View {
                 Text(mode == .signIn ? "Melde dich an, um dein Inventar zu öffnen." : "Lege ein Konto an.")
                     .font(.subheadline).foregroundStyle(.inkMuted)
 
@@ -95,13 +167,6 @@ struct AuthView: View {
                 }
 
                 serverSection.padding(.top, 12)
-            }
-            .padding(.horizontal, 24)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .paperScreen()
     }
 
     /// Which server the app talks to. Shown small: most people never change it.

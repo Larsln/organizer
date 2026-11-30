@@ -15,7 +15,9 @@ final class InventoryFlowTests: XCTestCase {
         continueAfterFailure = false
         // The offline flow starts the app with a reserve of three label numbers, to see it run out.
         let small = name.contains("testWorkingWithoutTheServer") ? ["--small-reserve"] : []
-        app.launchArguments = ["--reset-session"] + small + Self.german
+        // The first-start flow sees the app as it is right after installing: no server named.
+        let fresh = name.contains("testNamingTheServer") ? ["--no-server"] : []
+        app.launchArguments = ["--reset-session"] + small + fresh + Self.german
         app.launch()
     }
 
@@ -347,6 +349,31 @@ final class InventoryFlowTests: XCTestCase {
         backToHome()
 
         deleteHousehold()
+    }
+
+    /// Right after installing, the app asks which server holds the inventory, refuses an
+    /// address where none answers, and goes on to signing in once one does.
+    func testNamingTheServer() throws {
+        let address = element("auth-server")
+        XCTAssertTrue(address.waitForExistence(timeout: 20))
+        XCTAssertFalse(element("auth-email").exists)
+        shot("server_01_ask")
+
+        let nowhere = "http://localhost:1"
+        focus(address)
+        address.typeText(nowhere)
+        element("auth-server-connect").settledTap()
+        XCTAssertTrue(element("auth-error").waitForExistence(timeout: 30))
+        shot("server_02_refused")
+
+        focus(address)
+        address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: nowhere.count) + "http://localhost:8300")
+        element("auth-server-connect").settledTap()
+        XCTAssertTrue(element("auth-email").waitForExistence(timeout: 30))
+        shot("server_03_sign_in")
+
+        signIn()
+        XCTAssertTrue(waitForEither(element("household-create"), element("home-title"), timeout: 25))
     }
 
     /// What the app keeps on the device carries it without the server: looking things up,

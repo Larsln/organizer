@@ -174,14 +174,6 @@ struct CabinetView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
                                 CodeBadge(code: cabinet.code, large: true)
-                                if !cabinet.location.isEmpty {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "mappin")
-                                        Text(cabinet.location)
-                                    }
-                                    .font(.subheadline)
-                                    .foregroundStyle(.inkMuted)
-                                }
                             }
                             if !cabinet.description.isEmpty {
                                 Text(cabinet.description).font(.subheadline).foregroundStyle(.inkMuted)
@@ -211,7 +203,7 @@ struct CabinetView: View {
             }
         }
         .paperScreen()
-        .navigationTitle(cabinet?.title ?? "")
+        .navigationTitle(cabinet?.name ?? "")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let cabinet {
@@ -239,7 +231,7 @@ struct CabinetView: View {
         .stockSheets($stockSheet, session: session) { Task { await load() } }
         .sheet(item: $printing) { PrintSheet(content: $0, isItem: printingItem) }
         .sheet(isPresented: $isQuickAdding) {
-            QuickAddSheet(place: Place(cabinetId: cabinetId), placeName: cabinet?.title) { Task { await load() } }
+            QuickAddSheet(place: Place(cabinetId: cabinetId), placeName: cabinet?.name) { Task { await load() } }
         }
         .sheet(item: $form) { PlaceForm(mode: $0) { Task { await load() } } }
         .confirmationDialog("Schrank löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -455,7 +447,7 @@ struct BoxView: View {
             box = loaded
             // The place is extra information; the box itself still shows without it.
             if let cabinetId = loaded.cabinetId, let cabinet = try? await InventoryAPI.cabinet(cabinetId) {
-                parent = (cabinet.title, cabinet.code, .cabinet(cabinet.id))
+                parent = (cabinet.name, cabinet.code, .cabinet(cabinet.id))
             } else if let parentId = loaded.parentBoxId, let outer = try? await InventoryAPI.box(parentId) {
                 parent = (outer.title, outer.code, .box(outer.id))
             } else {
@@ -545,6 +537,8 @@ struct PlaceForm: View {
 
     @State private var title = ""
     @State private var location = ""
+    /// The rooms other cabinets stand in, offered for a tap.
+    @State private var rooms: [String] = []
     @State private var description = ""
     @State private var categories: Set<String> = []
     /// Where a new box goes; it starts with the place the form was opened from.
@@ -607,7 +601,22 @@ struct PlaceForm: View {
                         .accessibilityIdentifier("place-place")
                 }
                 if mode.isCabinet {
-                    TextField("Wo steht er? (optional)", text: $location).fieldStyle()
+                    // The room goes in front of the name everywhere, so the name itself can
+                    // stay short and be the same in every room.
+                    TextField("Raum (optional)", text: $location)
+                        .accessibilityIdentifier("place-room")
+                        .fieldStyle()
+                    let others = rooms.filter { $0.caseInsensitiveCompare(location.trimmingCharacters(in: .whitespaces)) != .orderedSame }
+                    if !others.isEmpty {
+                        FlowLayout(spacing: 8) {
+                            ForEach(others, id: \.self) { room in
+                                Button(room) { location = room }
+                                    .buttonStyle(.bordered)
+                                    .buttonBorderShape(.capsule)
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
                 }
                 TextField("Beschreibung (optional)", text: $description, axis: .vertical).lineLimit(1...3).fieldStyle()
 
@@ -644,10 +653,17 @@ struct PlaceForm: View {
                 if let id = start.boxId {
                     placeName = (try? await InventoryAPI.box(id))?.title
                 } else if let id = start.cabinetId {
-                    placeName = (try? await InventoryAPI.cabinet(id))?.title
+                    placeName = (try? await InventoryAPI.cabinet(id))?.name
                 }
             case .newCabinet:
                 titleFocused = true
+            }
+            if mode.isCabinet, let household = session.household {
+                let all = (try? await InventoryAPI.cabinets(household: household.id)) ?? []
+                var seen = Set<String>()
+                rooms = all.map { $0.location.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+                    .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
             }
         }
         .newCategoryPrompt(isPresented: $isAddingCategory) { categories.insert($0) }

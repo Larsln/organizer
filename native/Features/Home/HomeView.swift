@@ -163,8 +163,7 @@ struct HomeView: View {
             Section {
                 ForEach(cabinets) { cabinet in
                     NavigationLink(value: Route.cabinet(cabinet.id)) {
-                        EntityRow(symbol: Symbol.cabinet, title: cabinet.title,
-                                  subtitle: cabinet.location.isEmpty ? nil : cabinet.location, code: cabinet.code)
+                        EntityRow(symbol: Symbol.cabinet, title: cabinet.name, subtitle: nil, code: cabinet.code)
                     }
                     .accessibilityIdentifier("cabinet-row-\(cabinet.title)")
                 }
@@ -387,6 +386,11 @@ struct HomeView: View {
                     }
                 }
                 .pickerStyle(.inline)
+            }
+            Section {
+                // Also reachable while nothing is out, when the start screen does not mention it.
+                Button("Unterwegs", systemImage: Symbol.out) { navigator.open(.out) }
+                    .accessibilityIdentifier("menu-out")
             }
             Section {
                 Button("Haushaltseinstellungen", systemImage: "person.2") { navigator.open(.householdSettings) }

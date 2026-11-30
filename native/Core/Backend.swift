@@ -71,11 +71,22 @@ enum Backend {
 
     private static let state = State()
 
-    /// The server the app was built for; people can name another one when they sign in.
-    static let defaultServer: URL = {
+    /// The server the app was built for, if any; people can name another one when they sign in.
+    /// A build for everyone names none: every household runs on a server of its choice.
+    private static let builtInServer: URL? = {
+        // UI tests start with `--no-server` to see the app as someone who just installed it.
+        guard !ProcessInfo.processInfo.arguments.contains("--no-server") else { return nil }
         let text = Bundle.main.infoDictionary?["BackendURL"] as? String ?? ""
-        return URL(string: text) ?? URL(string: "http://localhost:8300")!
+        return text.isEmpty ? nil : URL(string: text)
     }()
+
+    static let defaultServer = builtInServer ?? URL(string: "http://localhost:8300")!
+
+    /// False until the app knows which server to talk to.
+    static var hasServer: Bool { builtInServer != nil || state.read { $0.server } != nil }
+
+    /// Forgets the server the person named.
+    static func forgetServer() { state.write { $0.server = nil } }
 
     /// How long a request waits for the server to say anything.
     static let defaultTimeout: TimeInterval = 20

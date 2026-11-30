@@ -68,7 +68,7 @@ struct InventoryTests {
         let out = inventory.removals(of: "drill")
         #expect(out.map(\.quantityOut) == [3])
         #expect(out.first?.note == "für Oma")
-        #expect(out.first?.fromCabinetTitle == "Regal")
+        #expect(out.first?.fromCabinetTitle == "Keller Regal")
         #expect(out.first?.itemQuantity == 5)
 
         #expect(throws: BackendError.invalid("")) {
@@ -195,6 +195,21 @@ struct InventoryTests {
         #expect(inventory.items.map(\.title) == ["Klebeband"])
         #expect(inventory.boxes.map(\.id) == ["karton"])
         #expect(inventory.cabinets.isEmpty)
+    }
+
+    @Test func aCabinetIsCalledByItsRoomAndFoundByBoth() throws {
+        var inventory = try furnished()
+        inventory.createCabinet(id: "k1", number: 10, title: "Kleiderschrank", description: "", location: "Schlafzimmer", categories: [])
+        inventory.createCabinet(id: "k2", number: 11, title: "Kleiderschrank", description: "", location: "Gästezimmer", categories: [])
+        inventory.createCabinet(id: "k3", number: 12, title: "Flur Garderobe", description: "", location: "flur", categories: [])
+        try inventory.createItem(id: "hemd", number: 20, title: "Hemd", quantity: 1, place: Place(cabinetId: "k1"))
+
+        #expect(try inventory.cabinet("k1").name == "Schlafzimmer Kleiderschrank")
+        // The title names the room already.
+        #expect(try inventory.cabinet("k3").name == "Flur Garderobe")
+        #expect(inventory.search("Kleiderschrank").hits.map(\.title) == ["Gästezimmer Kleiderschrank", "Schlafzimmer Kleiderschrank"])
+        #expect(inventory.search("schlaf kleider").hits.map(\.title) == ["Schlafzimmer Kleiderschrank"])
+        #expect(inventory.locations(of: "hemd").map(\.placeTitle) == ["Schlafzimmer Kleiderschrank"])
     }
 
     @Test func searchFindsByTitleAndByTheCodeOnTheLabel() throws {

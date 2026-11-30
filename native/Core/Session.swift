@@ -36,7 +36,7 @@ final class Session {
         // UI tests start from a signed-out app, whatever the last run left behind.
         if ProcessInfo.processInfo.arguments.contains("--reset-session") {
             Backend.token = nil
-            Backend.server = Backend.defaultServer
+            Backend.forgetServer()
             UserDefaults.standard.removeObject(forKey: Self.lastHouseholdKey)
             await LocalStore.shared.forget()
         }

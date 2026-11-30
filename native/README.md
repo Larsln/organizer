@@ -6,8 +6,10 @@ im Hauptordner ab, die weiter mit Supabase arbeitet. Sie hat eine eigene
 Bundle-ID (`de.larsln.organizer.native`) und lässt sich neben der Flutter-App
 installieren.
 
-Welchen Server die App anspricht, steht beim Anmelden unter dem Formular und
-lässt sich dort ändern; voreingestellt ist `BACKEND_URL` aus der Konfiguration.
+Nach dem Installieren fragt die App zuerst nach der Adresse des Servers und
+prüft, ob dort einer antwortet; danach steht sie beim Anmelden unter dem
+Formular und lässt sich dort ändern. Ein Build mit `BACKEND_URL` in der
+Konfiguration überspringt die Frage.
 Das Token liegt im Schlüsselbund, außer `BRLMPrinterKit` für den
 Etikettendruck hat die App keine Abhängigkeiten.
 
@@ -15,9 +17,9 @@ Etikettendruck hat die App keine Abhängigkeiten.
 
 - `project.yml`: das Xcode-Projekt wird mit XcodeGen erzeugt
   (`xcodegen generate`); `Organizer.xcodeproj` ist nicht eingecheckt.
-- `Config/Shared.xcconfig`: Name, Bundle-ID, Team und die Adresse des
-  Backends. Abweichungen für den eigenen Rechner gehören in
-  `Config/Local.xcconfig` (nicht eingecheckt).
+- `Config/Shared.xcconfig`: Name, Bundle-ID und Team. Die Adresse des
+  Backends (`BACKEND_URL`) ist dort leer; für die Entwicklung und die
+  UI-Tests gehört sie in `Config/Local.xcconfig` (nicht eingecheckt).
 - `Brand/`: Farben, Flächen und Überschriften-Schrift. Papier, Tinte, Linie
   und Kräutergrün sind die Hausfarben von Dinnertime; Petrol ist der Akzent
   von Organizer, Orange steht für alles, was unterwegs ist.
@@ -106,7 +108,8 @@ xcodebuild -project Organizer.xcodeproj -scheme Organizer \
 Startargumente für Tests und Bildschirmfotos: `--reset-session` meldet beim
 Start ab und leert die Kopie auf dem Gerät, `--dark` erzwingt das dunkle
 Erscheinungsbild, `--offline` lässt jede Anfrage an den Server scheitern,
-`--small-reserve` hält nur drei Etikettennummern vor.
+`--small-reserve` hält nur drei Etikettennummern vor, `--no-server` zeigt die
+App wie frisch installiert, ohne bekannten Server.
 
 ## Auf ein Gerät
 
