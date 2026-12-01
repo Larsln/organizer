@@ -1,8 +1,8 @@
 #!/bin/sh
-# Sets up an Organizer server in this directory: writes .env with fresh secrets, builds the
+# Sets up a Putaway server in this directory: writes .env with fresh secrets, builds the
 # image and starts it. Run it once, on the machine that is to be the server:
 #
-#     ./setup.sh https://organizer.example.org
+#     ./setup.sh https://putaway.example.org
 #
 # The address is the one the app will reach the server under. PORT=8080 ./setup.sh … listens
 # on another port than 8300.
@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 url=${1:-}
 if [ -z "$url" ]; then
     echo "Usage: ./setup.sh <address the app reaches this server under>" >&2
-    echo "For example: ./setup.sh https://organizer.example.org" >&2
+    echo "For example: ./setup.sh https://putaway.example.org" >&2
     exit 2
 fi
 if [ -e .env ]; then
@@ -51,7 +51,7 @@ done
 
 cat <<EOF
 
-The Organizer server runs on port $port of this machine.
+The Putaway server runs on port $port of this machine.
 
 Next:
   1. Make it reachable under $url. In the home network that can be

@@ -16,7 +16,7 @@ class AuthApiTest extends TestCase
     {
         $this->getJson('/api/v1/server')
             ->assertOk()
-            ->assertJsonPath('name', 'Organizer')
+            ->assertJsonPath('name', config('app.name'))
             ->assertJsonPath('auth_methods', ['password'])
             ->assertJsonPath('registration', true);
     }

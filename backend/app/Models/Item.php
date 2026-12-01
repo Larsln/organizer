@@ -77,7 +77,7 @@ class Item extends Model implements BelongsToHousehold
     /** @return HasMany<ItemPhoto, $this> */
     public function photos(): HasMany
     {
-        return $this->hasMany(ItemPhoto::class)->orderBy('created_at');
+        return $this->hasMany(ItemPhoto::class)->orderBy('position')->orderBy('created_at');
     }
 
     /** @return HasMany<ItemFieldValue, $this> */

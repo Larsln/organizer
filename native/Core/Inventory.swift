@@ -143,7 +143,10 @@ extension Inventory {
         plain.fields.sort { $0.id < $1.id }
         plain.values.sort { ($0.itemId, $0.fieldId) < ($1.itemId, $1.fieldId) }
         plain.categoryFields.sort { ($0.category, $0.fieldId) < ($1.category, $1.fieldId) }
-        plain.photos.sort { $0.id < $1.id }
+        // Item by item, in the order the photos of each item have.
+        plain.photos = plain.photos.enumerated()
+            .sorted { ($0.element.itemId, $0.offset) < ($1.element.itemId, $1.offset) }
+            .map(\.element)
         plain.histories = [:]
         return plain
     }
@@ -772,5 +775,16 @@ extension Inventory {
 
     mutating func deletePhoto(_ id: String) {
         photos.removeAll { $0.id == id }
+    }
+
+    /// Arranges the photos of an item: the named ones in the given order, then any that were
+    /// not named, as they were.
+    mutating func reorderPhotos(item itemId: String, ids: [String]) throws {
+        _ = try item(itemId)
+        let own = photos.filter { $0.itemId == itemId }
+        var seen = Set<String>()
+        let named = ids.filter { seen.insert($0).inserted }.compactMap { id in own.first { $0.id == id } }
+        let arranged = named + own.filter { !seen.contains($0.id) }
+        photos = photos.filter { $0.itemId != itemId } + arranged
     }
 }

@@ -15,8 +15,14 @@ struct CategoryChips: View {
                 }
                 .buttonStyle(ChipButtonStyle(isOn: selection.contains(entry.name)))
             }
-            Button { isAdding = true } label: { Label("Neu", systemImage: "plus") }
-                .buttonStyle(ChipButtonStyle(isOn: false))
+            // Not a Label: inside a form it would show the mark alone, larger than the chips.
+            Button { isAdding = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus").font(.footnote.weight(.semibold))
+                    Text("Neu")
+                }
+            }
+            .buttonStyle(ChipButtonStyle(isOn: false))
                 .accessibilityIdentifier("category-new")
         }
         .padding(.vertical, 4)
@@ -76,8 +82,14 @@ struct TagChips: View {
                 }
                 .buttonStyle(ChipButtonStyle(isOn: selection.contains(entry.name)))
             }
-            Button { isAdding = true } label: { Label("Neu", systemImage: "plus") }
-                .buttonStyle(ChipButtonStyle(isOn: false))
+            // Not a Label: inside a form it would show the mark alone, larger than the chips.
+            Button { isAdding = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus").font(.footnote.weight(.semibold))
+                    Text("Neu")
+                }
+            }
+            .buttonStyle(ChipButtonStyle(isOn: false))
                 .accessibilityIdentifier("tag-new")
         }
         .padding(.vertical, 4)

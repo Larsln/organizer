@@ -249,6 +249,7 @@ final class InventoryFlowTests: XCTestCase {
         chooseFromMore("Bearbeiten")
         let editName = app.textFields["Name"].firstMatch
         XCTAssertTrue(editName.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("edit-photo-add").exists, "the form shows the photos and a tile to add one")
         editName.settledTap()
         editName.typeText(" M4")
         // The form offers a chip for a category that does not exist yet and ticks it.
@@ -278,7 +279,9 @@ final class InventoryFlowTests: XCTestCase {
         // ── Taken out, then never coming back ───────────────────────────────────
         element("item-takeout").settledTap()
         XCTAssertTrue(element("takeout-submit").waitForExistence(timeout: 10))
-        element("quantity-more").settledTap()
+        // The amount by keyboard: a tap on the number asks for it.
+        element("quantity-value").settledTap()
+        answerAlert(with: "2", confirm: "Übernehmen")
         element("takeout-submit").settledTap()
         let outRow = element("stock-out-row")
         XCTAssertTrue(outRow.waitForExistence(timeout: 15))
@@ -300,8 +303,13 @@ final class InventoryFlowTests: XCTestCase {
         let hide = element("takeout-hide")
         XCTAssertTrue(hide.waitForExistence(timeout: 10))
         // The switch itself sits at the trailing end of its row.
-        hide.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "verschwindet danach aus den Listen")).firstMatch.waitForExistence(timeout: 5))
+        // The row appears while the sheet grows; a tap that comes too early lands beside it.
+        let gone = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "verschwindet danach aus den Listen")).firstMatch
+        for _ in 0..<3 where !gone.exists {
+            hide.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            _ = gone.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(gone.exists)
         shot("21a_last_pieces")
         element("takeout-submit").settledTap()
         XCTAssertTrue(element("item-left-lists").waitForExistence(timeout: 15))

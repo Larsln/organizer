@@ -39,7 +39,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Die Kamera liest die Codes auf Etiketten und nimmt Fotos von Gegenständen auf.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Organizer verbindet sich mit dem Server im Heimnetz, um das Inventar zu laden und zu speichern.</string>
+	<string>Putaway verbindet sich mit dem Server im Heimnetz, um das Inventar zu laden und zu speichern.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Fotos aus der Mediathek können einem Gegenstand hinzugefügt werden.</string>
 	<key>UIAppFonts</key>

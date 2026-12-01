@@ -1,4 +1,7 @@
-# Organizer
+# Putaway
+
+Die App hieß bisher Organizer; Ordner, Projekt- und Paketnamen tragen den
+alten Namen weiter.
 
 Haushaltsinventar als Flutter-App: Schränke, Kisten und Gegenstände mit
 alphanumerischen Codes und QR-Etiketten, Entnahmen und Rückgaben, geteilte

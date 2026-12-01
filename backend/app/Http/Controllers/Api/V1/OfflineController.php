@@ -73,6 +73,7 @@ class OfflineController extends Controller
             'photos' => ItemPhotoResource::collection(
                 ItemPhoto::query()
                     ->whereHas('item', fn ($query) => $query->where('household_id', $household->id))
+                    ->orderBy('position')
                     ->orderBy('created_at')
                     ->get(),
             ),

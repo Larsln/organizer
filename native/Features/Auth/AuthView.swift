@@ -33,7 +33,7 @@ struct AuthView: View {
                     .frame(width: 84, height: 84)
                     .glassEffect(.regular.tint(.accent), in: .rect(cornerRadius: 24, style: .continuous))
                     .padding(.top, 48)
-                Text("Organizer").brandFont(size: 34, relativeTo: .largeTitle).foregroundStyle(.ink)
+                Text("Putaway").brandFont(size: 34, relativeTo: .largeTitle).foregroundStyle(.ink)
                 if hasServer { account } else { serverSetup }
             }
             .padding(.horizontal, 24)
@@ -46,11 +46,11 @@ struct AuthView: View {
 
     /// The first step after installing: naming the server that holds the inventory.
     @ViewBuilder private var serverSetup: some View {
-        Text("Organizer speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.")
+        Text("Putaway speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.")
             .font(.subheadline).foregroundStyle(.inkMuted)
             .multilineTextAlignment(.center)
 
-        TextField("https://organizer.example.org", text: $server)
+        TextField("https://putaway.example.org", text: $server)
             .keyboardType(.URL)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -97,7 +97,7 @@ struct AuthView: View {
                 server = Backend.server.absoluteString
                 withAnimation { hasServer = true }
             } catch {
-                message = String(localized: "Unter dieser Adresse antwortet kein Organizer-Server.")
+                message = String(localized: "Unter dieser Adresse antwortet kein Putaway-Server.")
             }
         }
     }
@@ -174,7 +174,7 @@ struct AuthView: View {
         if isEditingServer {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Server").font(.subheadline.weight(.semibold)).foregroundStyle(.inkMuted)
-                TextField("https://organizer.example.org", text: $server)
+                TextField("https://putaway.example.org", text: $server)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -203,7 +203,7 @@ struct AuthView: View {
             server = Backend.server.absoluteString
             return true
         } catch {
-            message = String(localized: "Unter dieser Adresse antwortet kein Organizer-Server.")
+            message = String(localized: "Unter dieser Adresse antwortet kein Putaway-Server.")
             return false
         }
     }

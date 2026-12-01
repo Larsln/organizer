@@ -125,7 +125,7 @@ private final class Camera: @unchecked Sendable {
     let session = AVCaptureSession()
 
     private let output = AVCaptureMetadataOutput()
-    private let queue = DispatchQueue(label: "de.larsln.organizer.scanner")
+    private let queue = DispatchQueue(label: "de.larsln.putaway.scanner")
 
     /// The camera on the back: the group of lenses that includes the one for close-ups where
     /// the phone has it, the main lens alone otherwise.
@@ -264,7 +264,7 @@ struct ScanSheet: View {
                     ContentUnavailableView {
                         Label("Kein Zugriff auf die Kamera", systemImage: "camera.slash")
                     } description: {
-                        Text("Erlaube Organizer die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.")
+                        Text("Erlaube Putaway die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.")
                     } actions: {
                         Button("Einstellungen öffnen") {
                             if let settings = URL(string: UIApplication.openSettingsURLString) {

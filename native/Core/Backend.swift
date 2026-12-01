@@ -319,7 +319,7 @@ enum Backend {
         private static var query: [String: Any] {
             [
                 kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: "de.larsln.organizer.api-token",
+                kSecAttrService as String: "de.larsln.putaway.api-token",
                 kSecAttrAccount as String: "token",
             ]
         }

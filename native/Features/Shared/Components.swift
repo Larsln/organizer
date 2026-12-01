@@ -140,23 +140,35 @@ struct QuantityPicker: View {
     let range: ClosedRange<Int>
     var caption: String?
 
+    @State private var isTyping = false
+
     var body: some View {
         HStack(spacing: 24) {
             round("minus", enabled: value > range.lowerBound) { value -= 1 }
                 .accessibilityIdentifier("quantity-less")
-            VStack(spacing: 0) {
-                Text("\(value)").brandFont(size: 52, relativeTo: .largeTitle).foregroundStyle(.ink)
-                    .contentTransition(.numericText())
-                if let caption {
-                    Text(caption).font(.subheadline).foregroundStyle(.inkMuted)
+            // A tap on the number asks for it by keyboard: quicker than many taps on plus.
+            Button { isTyping = true } label: {
+                VStack(spacing: 0) {
+                    Text("\(value)").brandFont(size: 52, relativeTo: .largeTitle).foregroundStyle(.ink)
+                        .contentTransition(.numericText())
+                    if let caption {
+                        Text(caption).font(.subheadline).foregroundStyle(.inkMuted)
+                    }
                 }
+                .frame(minWidth: 96)
+                .contentShape(.rect)
             }
-            .frame(minWidth: 96)
+            .buttonStyle(.plain)
+            .disabled(range.lowerBound == range.upperBound)
+            .accessibilityLabel("Anzahl \(value)")
+            .accessibilityHint("Tippen, um die Zahl einzugeben")
+            .accessibilityIdentifier("quantity-value")
             round("plus", enabled: value < range.upperBound) { value += 1 }
                 .accessibilityIdentifier("quantity-more")
         }
         .frame(maxWidth: .infinity)
         .sensoryFeedback(.selection, trigger: value)
+        .quantityPrompt(isPresented: $isTyping, value: $value, range: range)
     }
 
     private func round(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -168,6 +180,39 @@ struct QuantityPicker: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+    }
+}
+
+extension View {
+    /// Asks for a number by keyboard and takes it over, brought into the range.
+    func quantityPrompt(isPresented: Binding<Bool>, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        modifier(QuantityPrompt(isPresented: isPresented, value: value, range: range))
+    }
+}
+
+private struct QuantityPrompt: ViewModifier {
+    @Binding var isPresented: Bool
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    @State private var text = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Anzahl eingeben", isPresented: $isPresented) {
+                TextField("Anzahl", text: $text).keyboardType(.numberPad)
+                Button("Abbrechen", role: .cancel) { text = "" }
+                Button("Übernehmen") {
+                    if let typed = Int(text.trimmingCharacters(in: .whitespaces)) {
+                        withAnimation(.snappy) { value = min(max(typed, range.lowerBound), range.upperBound) }
+                    }
+                    text = ""
+                }
+            } message: {
+                if range.upperBound < Int.max {
+                    Text("Zwischen \(range.lowerBound) und \(range.upperBound).")
+                }
+            }
     }
 }
 

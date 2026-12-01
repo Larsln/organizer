@@ -748,6 +748,14 @@ struct ItemEditView: View {
                     TextField("Notiz (optional)", text: $description, axis: .vertical).lineLimit(1...4)
                 }
                 .surfaceRows()
+                Section {
+                    PhotoEditor(itemId: item.id)
+                } header: {
+                    Text("Fotos")
+                } footer: {
+                    Text("Tippe ein Foto an, um es zu verschieben oder zu löschen. Das erste Foto steht vorn.")
+                }
+                .surfaceRows()
                 Section("Produktcode") {
                     HStack {
                         TextField("Kein Produktcode", text: $barcode).autocorrectionDisabled()

@@ -56,7 +56,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Organizer verbindet sich mit dem Server im Heimnetz, um das Inventar zu laden und zu speichern.
+        NSLocalNetworkUsageDescription: Putaway verbindet sich mit dem Server im Heimnetz, um das Inventar zu laden und zu speichern.
         NSCameraUsageDescription: Die Kamera liest die Codes auf Etiketten und nimmt Fotos von Gegenständen auf.
         NSPhotoLibraryUsageDescription: Fotos aus der Mediathek können einem Gegenstand hinzugefügt werden.
         NSBluetoothAlwaysUsageDescription: Bluetooth wird für die Verbindung mit dem Brother-Etikettendrucker benötigt.

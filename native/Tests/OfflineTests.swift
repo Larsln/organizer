@@ -197,6 +197,25 @@ struct InventoryTests {
         #expect(inventory.cabinets.isEmpty)
     }
 
+    @Test func photosKeepTheOrderThePersonGaveThem() throws {
+        var inventory = try furnished()
+        try inventory.createItem(id: "vase", number: 30, title: "Vase", quantity: 1, place: .loose)
+        try inventory.createItem(id: "lampe", number: 31, title: "Lampe", quantity: 1, place: .loose)
+        for id in ["a", "b", "c"] { try inventory.addPhoto(id: id, item: "vase") }
+        try inventory.addPhoto(id: "x", item: "lampe")
+
+        try inventory.reorderPhotos(item: "vase", ids: ["c", "unknown", "a"])
+        #expect(inventory.photos(of: "vase").map(\.id) == ["c", "a", "b"])
+        #expect(inventory.photos(of: "lampe").map(\.id) == ["x"])
+
+        // Another order shows something else; the order among items does not matter.
+        var other = inventory
+        try other.reorderPhotos(item: "lampe", ids: ["x"])
+        #expect(other.essence == inventory.essence)
+        try other.reorderPhotos(item: "vase", ids: ["a"])
+        #expect(other.essence != inventory.essence)
+    }
+
     @Test func aCabinetIsCalledByItsRoomAndFoundByBoth() throws {
         var inventory = try furnished()
         inventory.createCabinet(id: "k1", number: 10, title: "Kleiderschrank", description: "", location: "Schlafzimmer", categories: [])

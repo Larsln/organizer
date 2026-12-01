@@ -1,6 +1,6 @@
-# Organizer backend
+# Putaway backend
 
-The server of Organizer, a household inventory: cabinets, boxes and items with
+The server of Putaway (working name: Organizer), a household inventory: cabinets, boxes and items with
 labels, stock, things that are out, free properties and photos. It is a
 Laravel application with a JSON API; the native iOS app in `../native` is its
 client.
@@ -42,7 +42,7 @@ home server, a NAS or a rented one.
    ```sh
    git clone https://github.com/Larsln/organizer.git
    cd organizer/backend
-   ./setup.sh https://organizer.example.org
+   ./setup.sh https://putaway.example.org
    ```
 
    It writes `.env` with a fresh key and database password, builds the image

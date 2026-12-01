@@ -100,6 +100,7 @@ first place) and, in a list by place, `place_quantity`.
 | `GET households/{id}/expiring?days=30` | Items whose date is past or near, soonest first |
 | `GET items/{id}/photos` | Each with a `url` that works without a token for a few hours |
 | `POST items/{id}/photos` | Multipart, field `photo` (JPEG, PNG, HEIC or WebP, up to 15 MB) |
+| `PUT items/{id}/photos/order` | `ids`: the photos in the wanted order; photos it does not name follow as they were. The first photo is the one to show for the item |
 | `DELETE photos/{id}` | |
 
 ## Working offline

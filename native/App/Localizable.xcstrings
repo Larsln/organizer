@@ -431,6 +431,16 @@
         }
       }
     },
+    "Als erstes Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make first photo"
+          }
+        }
+      }
+    },
     "Als leer anzeigen": {
       "localizations": {
         "en": {
@@ -547,6 +557,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Number"
+          }
+        }
+      }
+    },
+    "Anzahl %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount %lld"
+          }
+        }
+      }
+    },
+    "Anzahl eingeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the amount"
           }
         }
       }
@@ -787,6 +817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The label could not be printed."
+          }
+        }
+      }
+    },
+    "Das Foto konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo could not be deleted."
           }
         }
       }
@@ -1281,6 +1321,16 @@
         }
       }
     },
+    "Die Reihenfolge konnte nicht gespeichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The order could not be saved."
+          }
+        }
+      }
+    },
     "Die Änderung konnte nicht gespeichert werden.": {
       "localizations": {
         "en": {
@@ -1521,12 +1571,12 @@
         }
       }
     },
-    "Erlaube Organizer die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.": {
+    "Erlaube Putaway die Kamera in den Einstellungen, oder tippe den Code vom Etikett unten ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Organizer to use the camera in Settings, or type the code from the label below."
+            "value": "Allow Putaway to use the camera in Settings, or type the code from the label below."
           }
         }
       }
@@ -1601,6 +1651,16 @@
         }
       }
     },
+    "Foto %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo %lld"
+          }
+        }
+      }
+    },
     "Foto aufnehmen": {
       "localizations": {
         "en": {
@@ -1647,6 +1707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete photo?"
+          }
+        }
+      }
+    },
+    "Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
           }
         }
       }
@@ -2341,6 +2411,26 @@
         }
       }
     },
+    "Nach links": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move left"
+          }
+        }
+      }
+    },
+    "Nach rechts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move right"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "en": {
@@ -2651,26 +2741,6 @@
         }
       }
     },
-    "Organizer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organizer"
-          }
-        }
-      }
-    },
-    "Organizer speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Organizer keeps your inventory on a server of your choice, for example at your home. Enter its address."
-          }
-        }
-      }
-    },
     "Ort": {
       "localizations": {
         "en": {
@@ -2737,6 +2807,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan product code"
+          }
+        }
+      }
+    },
+    "Putaway": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putaway"
+          }
+        }
+      }
+    },
+    "Putaway speichert dein Inventar auf einem Server deiner Wahl, zum Beispiel bei dir zu Hause. Gib seine Adresse ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putaway keeps your inventory on a server of your choice, for example at your home. Enter its address."
           }
         }
       }
@@ -2941,12 +3031,32 @@
         }
       }
     },
+    "Tippe ein Foto an, um es zu verschieben oder zu löschen. Das erste Foto steht vorn.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a photo to move or delete it. The first photo stands in front."
+          }
+        }
+      }
+    },
     "Tippe einen Namen oder den Code vom Etikett.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Type a name or the code from the label."
+          }
+        }
+      }
+    },
+    "Tippen, um die Zahl einzugeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to type the number"
           }
         }
       }
@@ -2961,12 +3071,12 @@
         }
       }
     },
-    "Unter dieser Adresse antwortet kein Organizer-Server.": {
+    "Unter dieser Adresse antwortet kein Putaway-Server.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Organizer server answers at this address."
+            "value": "No Putaway server answers at this address."
           }
         }
       }
@@ -3271,6 +3381,16 @@
         }
       }
     },
+    "Zwischen %lld und %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Between %lld and %lld."
+          }
+        }
+      }
+    },
     "aufgebraucht": {
       "localizations": {
         "en": {
@@ -3361,12 +3481,12 @@
         }
       }
     },
-    "https://organizer.example.org": {
+    "https://putaway.example.org": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "https://organizer.example.org"
+            "value": "https://putaway.example.org"
           }
         }
       }

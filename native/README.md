@@ -1,9 +1,10 @@
-# Organizer (nativ, Swift)
+# Putaway (nativ, Swift)
 
-Die iOS-App in SwiftUI. Sie spricht mit dem Laravel-Backend in `../backend`
+Die iOS-App in SwiftUI; im Code und in den Projektnamen heißt sie noch
+Organizer. Sie spricht mit dem Laravel-Backend in `../backend`
 (JSON-API, ein Token pro Gerät) und deckt den Funktionsumfang der Flutter-App
 im Hauptordner ab, die weiter mit Supabase arbeitet. Sie hat eine eigene
-Bundle-ID (`de.larsln.organizer.native`) und lässt sich neben der Flutter-App
+Bundle-ID (`de.larsln.putaway`) und lässt sich neben der Flutter-App
 installieren.
 
 Nach dem Installieren fragt die App zuerst nach der Adresse des Servers und

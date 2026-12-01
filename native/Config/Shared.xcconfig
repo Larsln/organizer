@@ -1,11 +1,9 @@
 // Settings shared by all configurations. Machine-specific values go into
 // Local.xcconfig, which is not checked in.
 
-APP_DISPLAY_NAME = Organizer
+APP_DISPLAY_NAME = Putaway
 
-// A bundle id of its own, so the app can live next to the Flutter app while
-// it catches up.
-APP_BUNDLE_ID = de.larsln.organizer.native
+APP_BUNDLE_ID = de.larsln.putaway
 
 DEVELOPMENT_TEAM = X3632YXR5X
 

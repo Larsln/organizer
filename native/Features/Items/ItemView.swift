@@ -20,7 +20,6 @@ struct ItemView: View {
     @State private var fieldSheet: FieldSheet.Mode?
     @State private var isPrinting = false
     @State private var isEditing = false
-    @State private var isAddingPhoto = false
     @State private var isRefilling = false
     @State private var isCorrecting = false
     @State private var amountText = ""
@@ -53,7 +52,6 @@ struct ItemView: View {
                     Button("Etikett drucken", systemImage: "printer") { isPrinting = true }
                     Menu("Mehr", systemImage: "ellipsis") {
                         Button("Bearbeiten", systemImage: "pencil") { isEditing = true }
-                        Button("Foto hinzufügen", systemImage: "camera") { isAddingPhoto = true }
                         Button("Anzahl korrigieren", systemImage: "slider.horizontal.3") {
                             amountText = String(item.quantity)
                             isCorrecting = true
@@ -110,19 +108,6 @@ struct ItemView: View {
         }
         .sheet(isPresented: $isEditing) {
             if let item { ItemEditView(item: item) { Task { await load() } } }
-        }
-        .sheet(isPresented: $isAddingPhoto) {
-            PhotoSourceSheet { data in
-                guard let item else { return }
-                Task {
-                    do {
-                        try await InventoryAPI.addPhoto(item: item.id, jpeg: data)
-                        await load()
-                    } catch {
-                        failure = String(localized: "Das Foto konnte nicht gespeichert werden.")
-                    }
-                }
-            }
         }
         .alert("Auffüllen", isPresented: $isRefilling) {
             TextField("Anzahl", text: $amountText).keyboardType(.numberPad)

@@ -36,6 +36,7 @@ struct QuickAddSheet: View {
     @State private var isScanningBarcode = false
     @State private var isChoosingPlace = false
     @State private var isScanningPlace = false
+    @State private var isTypingQuantity = false
     @State private var isAddingCategory = false
     @State private var labelToPrint: Item?
     @State private var isPrintingAll = false
@@ -186,13 +187,18 @@ struct QuickAddSheet: View {
         HStack(spacing: 2) {
             Button { quantity -= 1 } label: { Image(systemName: "minus").frame(width: 36, height: 40) }
                 .disabled(quantity <= 1)
-            Text("\(quantity)").font(.body.weight(.semibold)).frame(minWidth: 22)
-                .contentTransition(.numericText())
+            Button { isTypingQuantity = true } label: {
+                Text("\(quantity)").font(.body.weight(.semibold)).frame(minWidth: 22, minHeight: 40)
+                    .contentTransition(.numericText())
+                    .contentShape(.rect)
+            }
+            .accessibilityIdentifier("quickadd-quantity")
             Button { quantity += 1 } label: { Image(systemName: "plus").frame(width: 36, height: 40) }
                 .accessibilityIdentifier("quickadd-more")
         }
         .buttonStyle(.plain)
         .chip(isOn: quantity > 1)
+        .quantityPrompt(isPresented: $isTypingQuantity, value: $quantity, range: 1...Int.max)
     }
 
     private var categoryChip: some View {

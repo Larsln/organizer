@@ -104,6 +104,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('items/{item}/photos', [PhotoController::class, 'index']);
         Route::post('items/{item}/photos', [PhotoController::class, 'store']);
+        Route::put('items/{item}/photos/order', [PhotoController::class, 'reorder']);
         Route::delete('photos/{photo}', [PhotoController::class, 'destroy']);
 
         Route::get('items/{item}/fields', [FieldController::class, 'values']);

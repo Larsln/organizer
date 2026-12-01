@@ -85,6 +85,29 @@ class FieldAndPhotoApiTest extends TestCase
         $this->getJson("/api/v1/items/{$milk['id']}/fields")->assertJsonPath('values.0.date', today()->addDays(5)->format('Y-m-d'));
     }
 
+    public function test_the_photos_of_an_item_can_be_arranged(): void
+    {
+        Storage::fake();
+        $household = $this->signInWithHousehold();
+        $item = $this->create($household, 'items', ['title' => 'Vase']);
+        $add = fn (): string => $this->postJson("/api/v1/items/{$item['id']}/photos", [
+            'photo' => UploadedFile::fake()->createWithContent('vase.jpg', base64_decode(self::TINY_JPEG)),
+        ])->assertCreated()->json('data.id');
+        [$first, $second, $third] = [$add(), $add(), $add()];
+        $order = fn (): array => $this->getJson("/api/v1/items/{$item['id']}/photos")->json('data.*.id');
+
+        $this->assertSame([$first, $second, $third], $order());
+
+        // The named ones come first, in the given order; the rest keeps its order.
+        $this->putJson("/api/v1/items/{$item['id']}/photos/order", ['ids' => [$third, $first]])->assertNoContent();
+        $this->assertSame([$third, $first, $second], $order());
+
+        // A new photo goes to the end; an id of another item changes nothing.
+        $fourth = $add();
+        $this->putJson("/api/v1/items/{$item['id']}/photos/order", ['ids' => [fake()->uuid(), $second]])->assertNoContent();
+        $this->assertSame([$second, $third, $first, $fourth], $order());
+    }
+
     public function test_photos_are_private_and_served_through_signed_links(): void
     {
         Storage::fake();

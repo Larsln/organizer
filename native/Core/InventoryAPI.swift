@@ -330,6 +330,12 @@ enum InventoryAPI {
         }
     }
 
+    /// Puts the photos of an item into the given order; the first one stands in front.
+    static func reorderPhotos(item id: String, ids: [String]) async throws {
+        let change = PendingChange("PUT", "items/\(id)/photos/order", ["ids": .array(ids.map(JSON.string))]).quiet
+        try await store.write(change, about: .item(id)) { try $0.reorderPhotos(item: id, ids: ids) }
+    }
+
     static func deletePhoto(_ photo: ItemPhoto) async throws {
         // A photo that has not gone up yet is simply taken back.
         if await store.cancelUpload(of: photo.id) { return }
