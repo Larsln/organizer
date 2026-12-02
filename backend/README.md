@@ -74,6 +74,49 @@ What needs a backup: `.env`, and the volumes `db-data` (the database) and
 The same command sets a new password for an existing account. "Forgot
 password" in the app needs a working `MAIL_*` configuration.
 
+### Signing in with Authentik or another OpenID Connect provider
+
+People can sign in at an identity provider instead of, or next to, an account
+with a password. With Authentik:
+
+1. *Applications → Providers → Create → OAuth2/OpenID Provider*. Client type
+   **Public** (the app uses PKCE, there is no client secret), redirect URI
+   `putaway://oidc` (strict), and a **signing key** selected: without one
+   Authentik signs with HS256 and the server, which expects RS256, refuses the
+   token. Scopes `openid`, `profile`, `email`.
+2. *Applications → Applications → Create* with that provider. Bind a group to
+   it, otherwise every account of your Authentik may sign in.
+3. Put the issuer, exactly as the provider shows it under *OpenID
+   Configuration Issuer*, and the client id into `.env` and start again with
+   `docker compose up -d`:
+
+   ```sh
+   OIDC_ISSUER=https://auth.example.org/application/o/putaway/
+   OIDC_CLIENT_ID=…
+   ```
+
+`/api/v1/server` then lists `"auth_methods":["password","oidc"]` and the app
+shows *Sign in with single sign-on*. `PASSWORD_LOGIN=false` leaves only that
+way in: nobody signs in, registers or resets a password locally any more.
+
+The account belongs to the email address the provider names; the name follows
+the provider on every sign-in. A first sign-in creates the account. If a local
+account already uses the address, the sign-in is refused, so that nobody
+becomes someone else by choosing their address at the provider. An
+administrator releases such an account once:
+
+```sh
+docker compose exec app php artisan user:link-oidc someone@example.org
+```
+
+The next sign-in at the provider with that address takes it over, with its
+households; from then on only the provider's id counts. Removing someone at
+the provider does not reach devices that are signed in already:
+
+```sh
+docker compose exec app php artisan user:revoke someone@example.org
+```
+
 ## Moving over from the Supabase version
 
 `scripts/export-supabase.sql` writes everything the old version stored as one

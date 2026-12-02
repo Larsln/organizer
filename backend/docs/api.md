@@ -14,14 +14,26 @@ Ids of households and things are UUIDs. Every cabinet, box and item also has a
 
 | Route | |
 | --- | --- |
-| `GET server` | Name, languages and whether people may register. No token needed. |
+| `GET server` | `{name, supported_locales, auth_methods, oidc, registration}`. No token needed. |
 | `POST auth/login` | `email`, `password`, `device_name` → `{token, user}` |
+| `POST auth/oidc` | `id_token`, `device_name` → `{token, user}`; `404` without a provider |
 | `POST auth/register` | `email`, `password` (8+), `device_name`, optional `name` → `{token, user}` |
 | `POST auth/forgot-password` | `email` → mails a link to a page that sets a new password |
 | `GET auth/user` | The signed-in person |
 | `POST auth/logout` | Revokes the token of this device |
 
 Send the token as `Authorization: Bearer <token>` with every other request.
+
+`auth_methods` lists `password` and, if a provider is configured, `oidc`;
+`oidc` is `null` or `{issuer, client_id}`. Clients run the authorization code
+flow with PKCE against the issuer themselves (the app uses the redirect URI
+`putaway://oidc`) and exchange the resulting ID token at `auth/oidc`. A first
+sign-in creates the account for the email address in the token. If a local
+account uses that address, the sign-in is refused with `422` on `id_token`
+unless an administrator released the account with
+`php artisan user:link-oidc`. With `PASSWORD_LOGIN=false` the server answers
+`auth/login`, `auth/register` and `auth/forgot-password` with `404` and
+`registration` is `false`.
 
 ## Households
 

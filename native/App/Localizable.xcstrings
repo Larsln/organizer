@@ -971,6 +971,26 @@
         }
       }
     },
+    "Der Anmeldedienst hat die Anmeldung nicht bestätigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sign-in provider did not confirm the sign-in."
+          }
+        }
+      }
+    },
+    "Der Anmeldedienst ist nicht erreichbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sign-in provider could not be reached."
+          }
+        }
+      }
+    },
     "Der Bestand sinkt von %lld auf %lld. Das taucht nicht unter „Unterwegs“ auf.": {
       "localizations": {
         "en": {
@@ -1147,6 +1167,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The printer cover is open."
+          }
+        }
+      }
+    },
+    "Die Anmeldung beim Anmeldedienst ist fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sign-in at the provider failed."
+          }
+        }
+      }
+    },
+    "Die Anmeldung ist fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in failed."
           }
         }
       }
@@ -1387,6 +1427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This printer is not supported. Brother P-touch printers (PT series) work."
+          }
+        }
+      }
+    },
+    "Dieser Server bietet kein Single Sign-on an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server does not offer single sign-on."
           }
         }
       }
@@ -2377,6 +2427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete with contents"
+          }
+        }
+      }
+    },
+    "Mit Single Sign-on anmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with single sign-on"
           }
         }
       }

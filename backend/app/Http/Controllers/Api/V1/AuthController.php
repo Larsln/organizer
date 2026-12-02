@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Auth\InvalidIdTokenException;
+use App\Services\Auth\OidcIdentity;
+use App\Services\Auth\OidcVerifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +26,8 @@ class AuthController extends Controller
      */
     public function login(Request $request): JsonResponse
     {
+        abort_unless(config('services.password_login'), 404);
+
         $data = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
@@ -31,11 +36,78 @@ class AuthController extends Controller
 
         $user = User::firstWhere('email', Str::lower($data['email']));
 
-        if ($user === null || ! Hash::check($data['password'], $user->password)) {
+        if ($user?->password === null || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
         return $this->tokenResponse($user, $data['device_name']);
+    }
+
+    /**
+     * Exchange an ID token of the configured OIDC provider for an API token.
+     *
+     * The account is found by its subject. On first sign-in it takes over the
+     * local account with the same email address if an administrator released
+     * it with `user:link-oidc`, and is created otherwise. An address that a
+     * local account already uses is refused, so nobody signs in as someone
+     * else by choosing their address at the provider.
+     *
+     * @throws ValidationException
+     */
+    public function oidc(Request $request, OidcVerifier $verifier): JsonResponse
+    {
+        abort_unless($verifier->isConfigured(), 404);
+
+        $data = $request->validate([
+            'id_token' => ['required', 'string'],
+            'device_name' => ['required', 'string', 'max:100'],
+        ]);
+
+        try {
+            $identity = $verifier->verify($data['id_token']);
+        } catch (InvalidIdTokenException) {
+            throw ValidationException::withMessages(['id_token' => __('auth.failed_oidc')]);
+        }
+
+        $user = User::firstWhere('oidc_sub', $identity->subject) ?? $this->firstOidcSignIn($identity);
+
+        // The address follows the provider, unless someone else has it here.
+        $email = $identity->email !== null && ! User::where('email', $identity->email)->whereKeyNot($user->id)->exists()
+            ? $identity->email
+            : $user->email;
+
+        $user->fill([
+            'oidc_sub' => $identity->subject,
+            'oidc_link_allowed' => false,
+            'name' => $identity->name,
+            'email' => $email,
+        ])->save();
+
+        return $this->tokenResponse($user, $data['device_name']);
+    }
+
+    /**
+     * The account of someone the provider vouches for the first time: the
+     * local one released for them, or a new one if their address is free.
+     *
+     * @throws ValidationException
+     */
+    private function firstOidcSignIn(OidcIdentity $identity): User
+    {
+        if ($identity->email === null) {
+            throw ValidationException::withMessages(['id_token' => __('auth.no_email_oidc')]);
+        }
+
+        $local = User::firstWhere('email', $identity->email);
+
+        if ($local === null) {
+            return new User;
+        }
+        if ($local->oidc_sub !== null || ! $local->oidc_link_allowed) {
+            throw ValidationException::withMessages(['id_token' => __('auth.email_taken_oidc', ['email' => $identity->email])]);
+        }
+
+        return $local;
     }
 
     /**
@@ -45,7 +117,7 @@ class AuthController extends Controller
      */
     public function register(Request $request): JsonResponse
     {
-        abort_unless(config('services.registration'), 404);
+        abort_unless(config('services.registration') && config('services.password_login'), 404);
 
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
@@ -76,6 +148,8 @@ class AuthController extends Controller
      */
     public function forgotPassword(Request $request): Response
     {
+        abort_unless(config('services.password_login'), 404);
+
         $data = $request->validate(['email' => ['required', 'string', 'email']]);
 
         Password::sendResetLink(['email' => Str::lower($data['email'])]);

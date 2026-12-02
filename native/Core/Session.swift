@@ -148,14 +148,29 @@ final class Session {
     }
 
     /// Checks that an Organizer server answers at the address and remembers it.
-    func useServer(_ address: String) async throws {
+    @discardableResult
+    func useServer(_ address: String) async throws -> ServerInfo {
         var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://\(text)" }
         while text.hasSuffix("/") { text.removeLast() }
         guard let url = URL(string: text), url.host() != nil else { throw BackendError.unreachable }
-        struct Server: Decodable, Sendable { let name: String }
-        let _: Server = try await Backend.sendPlain("GET", "server", server: url)
+        let info: ServerInfo = try await Backend.sendPlain("GET", "server", server: url)
         Backend.server = url
+        return info
+    }
+
+    /// What the server the app talks to says about itself: how people sign in there.
+    func serverInfo() async throws -> ServerInfo {
+        try await Backend.getPlain("server")
+    }
+
+    /// Signs in with the ID token the identity provider of the server handed out.
+    func signIn(idToken: String) async throws {
+        let granted: Granted = try await Backend.sendPlain("POST", "auth/oidc", [
+            "id_token": .string(idToken), "device_name": .string(deviceName),
+        ])
+        Backend.token = granted.token
+        await enter(granted.user)
     }
 
     func signIn(email: String, password: String) async throws {

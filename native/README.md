@@ -114,6 +114,19 @@ App wie frisch installiert, ohne bekannten Server.
 
 ## Auf ein Gerät
 
+Updates gehen über TestFlight:
+
+```sh
+Scripts/testflight.sh
+```
+
+Das Skript baut die App ohne voreingestellten Server (`BACKEND_URL` leer),
+gibt ihr die Uhrzeit als Build-Nummer und lädt sie zu App Store Connect hoch;
+nach der Verarbeitung dort steht sie in TestFlight. Xcode muss dafür im
+Konto des Teams angemeldet sein.
+
+Direkt auf ein angeschlossenes Gerät, zum Ausprobieren ohne Upload:
+
 ```sh
 xcodebuild -project Organizer.xcodeproj -scheme Organizer -configuration Release \
   -destination 'id=<Geräte-ID>' -derivedDataPath build/dd -allowProvisioningUpdates build

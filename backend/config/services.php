@@ -42,4 +42,20 @@ return [
 
     'registration' => env('REGISTRATION_ENABLED', true),
 
+    /*
+    | An OpenID Connect provider people may sign in at, next to local accounts.
+    */
+
+    'oidc' => [
+        'issuer' => env('OIDC_ISSUER'),
+        'client_id' => env('OIDC_CLIENT_ID'),
+    ],
+
+    /*
+    | Sign-in with email and password. Turn it off to allow only the identity
+    | provider; local accounts then cannot sign in, register or reset a password.
+    */
+
+    'password_login' => (bool) env('PASSWORD_LOGIN', true),
+
 ];
